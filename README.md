@@ -28,9 +28,10 @@ npm run preview             # 预览构建产物，127.0.0.1:4318
 
 ```
 npm run typecheck           # tsc -b，0 错误
-npm test                    # Vitest + React Testing Library，93 用例 / 11 文件（含 sessionStorage 白名单与恢复校验、原型污染防护、控制字符拦截、utm 净化、图形码 canvas 绘制、XSS 文本节点、自由文本上限）
+npm test                    # Vitest + React Testing Library，95 用例 / 12 文件（含 sessionStorage 白名单与恢复校验、原型污染防护、控制字符拦截、utm 净化、图形码 canvas 绘制与「答案不进 DOM」、XSS 文本节点、自由文本上限）
 npm run test:e2e            # Playwright 6 用例：三步并断言成功页、duplicate 分支、PDF 上传、假时钟走完 60 秒倒计时边界、移动端溢出、非 /join 入口归一
-npm run demo                # 纯 Node 离线跑核心逻辑（不启浏览器），输出 docs/checks/demo-output.txt，末行 DEMO_EXIT=0
+npm run demo                # 纯 Node 离线跑核心逻辑（不启浏览器）18 条检查，输出 docs/checks/demo-output.txt，末行 DEMO_EXIT=0
+npm run check:prod          # 扫 dist/assets/*.js：不得含固定图形码分支与 data-code，结果写 docs/checks/prod-build.txt
 npm run shots               # 重新生成 publish/docs/screenshots 截图与 publish/docs/checks/ac-states.log
 npm run determinism         # 两轮截图 + 状态日志归一化比对，DETERMINISM_DIFFS=0
 ```
@@ -44,6 +45,7 @@ src/components/SummaryView  确认摘要（手机号脱敏）
 src/components/SuccessView  成功页，created 与 duplicate 共用一套「已收到」提示
 src/lib/validation.ts       各步字段校验与 500 字上限常量
 src/lib/draft.ts            会话暂存白名单 / 读取 / 清除
+src/lib/captcha-source.ts   图形码取值：生产随机构图，仅开发态可用 VITE_CAPTCHA_FIXED 固定
 src/lib/api.ts              mock 接口与真实接口对接点（含 readUtm 白名单净化）
 src/lib/mock-config.ts      前端 mock 可覆盖配置（编号默认值 / 环境变量）
 e2e/join-flow.spec.ts       Playwright 端到端用例
@@ -53,6 +55,13 @@ docs/screenshots/           验收截图
 docs/checks/ac-states.log   截图脚本采集到的真实状态文本
 ```
 
+## 图形验证码
+
+码面由 `src/components/CaptchaBox.tsx` 在 canvas 上现画（底色 + 干扰线 + 逐字符旋转填充），
+答案只存在于像素里：画布没有 `data-code`，外层按钮的 `aria-label` 是固定的「换一张图形验证码」，
+读屏不会念出答案。生产构建固定走随机码；只有开发态（`import.meta.env.DEV`）且设置了
+`VITE_CAPTCHA_FIXED` 时才返回固定值，供 E2E 与截图脚本填表用，该分支在 `vite build` 时被静态替换掉，
+`npm run check:prod` 会扫 `dist/assets/*.js` 确认产物里既没有 `VITE_CAPTCHA_FIXED` 也没有 `data-code`。
 ## 会话暂存规则（重要）
 
 暂存在 `lib/draft.ts` 用**白名单**实现：`STORAGE_WHITELIST` 逐条列出可暂存字段（企业信息全部字段、

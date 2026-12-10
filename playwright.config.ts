@@ -16,6 +16,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { browserName: "chromium", viewport: { width: 1280, height: 900 } } }],
   webServer: {
     command: `npm run dev -- --port ${PORT}`,
+    env: { ...process.env, VITE_CAPTCHA_FIXED: "TEST" },
     url: `http://127.0.0.1:${PORT}/join`,
     reuseExistingServer: false,
     timeout: 120_000,

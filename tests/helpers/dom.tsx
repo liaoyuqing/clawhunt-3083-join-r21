@@ -52,8 +52,13 @@ export function clickId(container: ParentNode, testId: string) {
   fireEvent.click(byTestId(container, testId));
 }
 
-export function captchaAnswer(container: ParentNode): string {
-  return byTestId(container, "captcha-canvas").getAttribute("data-code") ?? "";
+/** 图形码答案不在 DOM 里（只画进 canvas 像素）：单测把候选码设为固定值 VITE_CAPTCHA_FIXED，
+    （vitest 跑在 DEV 态，nextCaptchaCode 会返回它）；不带 react 插件的 canvas 测试文件用 TEST_CAPTCHA。 */
+export const TEST_CAPTCHA = "AB12";
+
+/** 测试里要填的图形码：等于 vite.config.ts 的 test.env.VITE_CAPTCHA_FIXED，页面渲染出来的码面也是它。 */
+export function captchaAnswer(_container: ParentNode): string {
+  return TEST_CAPTCHA;
 }
 
 export function summaryText(container: ParentNode, testId: string): string {

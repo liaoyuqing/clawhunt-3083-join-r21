@@ -39,10 +39,11 @@ describe("图形验证码 canvas 真绘制", () => {
       expect(Number.isFinite(x)).toBe(true);
       expect(Number.isFinite(y)).toBe(true);
     }
-    // 画布本身是真实 DOM 元素，带当前 code，便于测试与 E2E 取码
+    // 画布是真实 DOM 元素，但答案不进 DOM：没有 data-code，aria-label 也不带码
     const canvas = view.getByTestId("captcha-canvas") as HTMLCanvasElement;
     expect(canvas.tagName).toBe("CANVAS");
-    expect(canvas.getAttribute("data-code")).toBe("AB12");
+    expect(canvas.hasAttribute("data-code")).toBe(false);
+    expect(view.getByTestId("captcha-box").getAttribute("aria-label")).not.toContain("AB12");
     expect(canvas.width).toBe(112);
     expect(canvas.height).toBe(40);
     vi.restoreAllMocks();
@@ -57,7 +58,8 @@ describe("图形验证码 canvas 真绘制", () => {
     const second = calls.fillText.map((c) => c[0]);
     expect(first).toEqual(["A", "B", "1", "2"]);
     expect(second).toEqual(["X", "Q", "9", "0"]);
-    expect(view.getByTestId("captcha-canvas").getAttribute("data-code")).toBe("XQ90");
+    expect(view.getByTestId("captcha-canvas").hasAttribute("data-code")).toBe(false);
+    expect(view.getByTestId("captcha-box").getAttribute("aria-label")).toBe("换一张图形验证码");
     vi.restoreAllMocks();
   });
 

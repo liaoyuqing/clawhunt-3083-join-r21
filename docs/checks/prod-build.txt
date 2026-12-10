@@ -1,0 +1,9 @@
+# dist/assets/*.js 扫描（构建产物，不含 node_modules）
+$ npm run build && npm run check:prod
+收扫文件: 1 个 js（dist/assets）
+VITE_CAPTCHA_FIXED 命中: 0
+data-code 命中: 0
+FIXED_CAPTCHA_MIN_LENGTH 命中: 0
+字面量 TEST 命中（仅说明可能性，不计入判定）: 0
+结论: 生产包不含固定图形码分支与 data-code 钩子
+PROD_BUILD_EXIT=0

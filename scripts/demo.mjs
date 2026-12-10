@@ -225,6 +225,16 @@ const controlBlocked = Boolean(lib.validateContact({ ...controlBase, contact_nam
   && Boolean(lib.validateCompany({ ...lib.EMPTY_FORM.company, company_name: "游隼" + String.fromCharCode(0) + "数据", industry: "digital_economy", scale: "medium", founded_year: "2016", intro: "简介" }).company_name);
 const newlineAllowed = lib.validateCompany({ ...lib.EMPTY_FORM.company, company_name: "游隼数据", industry: "digital_economy", scale: "medium", founded_year: "2016", intro: "第一行\n第二行" }).intro === undefined;
 log("[17] control_chars control_blocked=" + controlBlocked + " newline_allowed=" + newlineAllowed);
+
+/* 18. 图形码答案不进 DOM：data-code 已移除；带码的 aria-label 读屏会念出答案，也不再存在。
+   构建产物里固定值分支只在 DEV 保留，生产包检索不到 VITE_CAPTCHA_FIXED 与 data-code（见 docs/checks/prod-build.txt）。 */
+const captchaBoxSrc = readFileSync(resolve(ROOT, "src/components/CaptchaBox.tsx"), "utf8");
+const captchaSourceSrc = readFileSync(resolve(ROOT, "src/lib/captcha-source.ts"), "utf8");
+const domAnswerAbsent = !captchaBoxSrc.includes("data-code") && !/aria-label=\{[^}]*\$\{code\}/.test(captchaBoxSrc);
+const ariaLeak = (captchaBoxSrc.match(/aria-label="[^"]*code[^"]*"/g) ?? []).length;
+const fixedOnlyInDev = /import\.meta\.env\?\.DEV \? import\.meta\.env\?\.VITE_CAPTCHA_FIXED : undefined/.test(captchaSourceSrc);
+const uiAnswerAbsent = !readFileSync(resolve(ROOT, "src/JoinPage.tsx"), "utf8").includes("data-code");
+log("[18] captcha_no_dom_answer dom_answer_absent=" + (domAnswerAbsent && uiAnswerAbsent) + " aria_leak=" + ariaLeak + " fixed_only_in_dev=" + fixedOnlyInDev);
 const expectations = [
   emptyAll.length >= 5,
   acceptedLen === 501 && Boolean(introError),
@@ -242,7 +252,8 @@ const expectations = [
   noInnerHtml && srcFiles.length > 10,
   overLimitBlocked,
   !protoPolluted && keysBlocked === 3,
-  controlBlocked && newlineAllowed
+  controlBlocked && newlineAllowed,
+  domAnswerAbsent && uiAnswerAbsent && ariaLeak === 0 && fixedOnlyInDev
 ];
 const failed = expectations.filter((ok) => !ok).length;
 log("[summary] checks=" + expectations.length + " failed=" + failed);

@@ -24,6 +24,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./tests/setup.ts"],
     include: ["tests/**/*.test.{ts,tsx}"],
-    css: false
+    css: false,
+    // vitest 跑在 DEV 态：把图形码固定成常量，单测才知道要填什么（生产构建里该分支被静态替换掉）
+    env: { VITE_CAPTCHA_FIXED: "AB12" }
   }
 });

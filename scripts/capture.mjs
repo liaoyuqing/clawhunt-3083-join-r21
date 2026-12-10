@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 4320;
+// 与 playwright.config.ts 的 webServer 一致：dev 态把图形码固定成常量，答案不进 DOM
+const FIXED_CAPTCHA = "TEST";
 const BASE = `http://127.0.0.1:${PORT}`;
 // 默认写回源码里的 docs/；--out <目录> 时整套文档落到该目录（用于生成对外发布的 publish 快照）
 const OUT_DIR = process.argv.includes("--out") ? resolve(ROOT, process.argv[process.argv.indexOf("--out") + 1]) : ROOT;
@@ -42,7 +44,12 @@ async function pick(page, item, label) {
 async function main() {
   mkdirSync(SHOTS, { recursive: true });
   mkdirSync(CHECKS, { recursive: true });
-  const server = spawn(process.execPath, [resolve(ROOT, "node_modules/vite/bin/vite.js"), "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: ROOT, stdio: "ignore" });
+  // 截图脚本用固定图形码（仅 dev 生效的环境变量），答案不进 DOM，脚本直接填常量
+  const server = spawn(process.execPath, [resolve(ROOT, "node_modules/vite/bin/vite.js"), "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], {
+    cwd: ROOT,
+    stdio: "ignore",
+    env: { ...process.env, VITE_CAPTCHA_FIXED: FIXED_CAPTCHA },
+  });
   const stop = () => { try { server.kill(); } catch { /* ignore */ } };
   process.on("exit", stop);
   try {
@@ -96,7 +103,7 @@ async function main() {
     await page.screenshot({ path: resolve(SHOTS, "step3-contact.png"), fullPage: true });
 
     await page.getByTestId("field-sms_code").locator("input").fill("654321");
-    const code = (await page.getByTestId("captcha-canvas").getAttribute("data-code")) ?? "";
+    const code = FIXED_CAPTCHA;
     await page.getByTestId("field-captcha").locator("input").fill(code);
     await page.getByTestId("field-agreed").locator(".t-checkbox__input").click();
     note(`captcha=${code} summary="${(await page.getByTestId("summary").innerText()).replace(/\s+/g, " ").slice(0, 160)}"`);
@@ -147,7 +154,7 @@ async function main() {
     await duplicate.locator(".t-radio__label", { hasText: "创始人 / 合伙人" }).first().click();
     await duplicate.getByTestId("field-mobile").locator("input").fill("13900001111");
     await duplicate.getByTestId("field-sms_code").locator("input").fill("654321");
-    await duplicate.getByTestId("field-captcha").locator("input").fill((await duplicate.getByTestId("captcha-canvas").getAttribute("data-code")) ?? "");
+    await duplicate.getByTestId("field-captcha").locator("input").fill(FIXED_CAPTCHA);
     await duplicate.getByTestId("field-agreed").locator(".t-checkbox__input").click();
     await duplicate.getByTestId("btn-submit").click();
     await duplicate.getByTestId("success-card").waitFor();

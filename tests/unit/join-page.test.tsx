@@ -4,7 +4,7 @@ import { JoinPage } from "../../src/JoinPage";
 import { buildPayload, CAPTCHA_TTL_SECONDS, createMockApi, DUPLICATE_APPLICATION_NO, type JoinApi } from "../../src/lib/api";
 import { DRAFT_STORAGE_KEY } from "../../src/lib/draft";
 import type { JoinSubmitPayload, JoinSubmitResult } from "../../src/types";
-import { byTestId, captchaAnswer, clickLabel, inputByLabelText, inputInside, isDisabled, pickSelect, setText } from "../helpers/dom";
+import { TEST_CAPTCHA, byTestId, captchaAnswer, clickLabel, inputByLabelText, inputInside, isDisabled, pickSelect, setText } from "../helpers/dom";
 import { COMPANY, MOBILE, SMS_CODE, currentMonthLabel, filledForm } from "./fixtures";
 
 /** TDesign Input 的 data-testid 落在外壳 div 上，值要读里面的 input。 */
@@ -49,6 +49,11 @@ async function goToStep3(el: HTMLElement) {
   await waitFor(() => expect(byTestId(el, "field-mobile")).toBeInTheDocument());
 }
 
+async function fillAll(el: HTMLElement) {
+  await goToStep3(el);
+  await fillStep3(el, { sms: false });
+}
+
 async function fillStep3(el: HTMLElement, opts: { sms?: boolean } = {}) {
   setText(el, "field-contact_name", "林知远");
   clickLabel(el, "创始人 / 合伙人");
@@ -58,6 +63,8 @@ async function fillStep3(el: HTMLElement, opts: { sms?: boolean } = {}) {
     await waitFor(() => expect(byTestId(el, "sms-send").textContent).toContain("秒"));
   }
   setText(el, "field-sms_code", SMS_CODE);
+  // 图形码输入框的 placeholder 是「输入右侧 4 位字符」—— 用它确认码面（canvas）已渲染，再勾协议
+  await waitFor(() => expect(captchaInput(el)).toBeInTheDocument());
   fireEvent.click(inputInside(el, "field-agreed"));
   /* 图形验证码令牌是异步下发的（进第 3 步或换一张时取），最后再填图形验证码，避开中途重绘 */
   await waitFor(() => expect(byTestId(el, "field-captcha")).toBeInTheDocument());
@@ -296,11 +303,6 @@ describe("提交、utm 与 duplicate", () => {
     return { api, submit };
   }
 
-  async function fillAll(el: HTMLElement) {
-    await goToStep3(el);
-    await fillStep3(el, { sms: false });
-  }
-
   it("提交体带 utm_source=test，成功页显示 application_no 与 2 个工作日内联系文案", async () => {
     const base = createMockApi({ rand: () => 0.5, uploadTickMs: 0 });
     const submit = vi.fn<JoinApi["submit"]>((payload) => base.submit(payload));
@@ -513,7 +515,8 @@ describe("图形验证码画布与输入校验", () => {
     await waitFor(() => expect(byTestId(el, "captcha-canvas")).toBeInTheDocument());
     const canvas = byTestId(el, "captcha-canvas");
     expect(canvas.tagName).toBe("CANVAS");
-    expect((canvas.getAttribute("data-code") ?? "").length).toBeGreaterThanOrEqual(4);
+    expect(canvas.hasAttribute("data-code")).toBe(false);
+    expect(el.innerHTML).not.toContain(TEST_CAPTCHA);
     setText(el, "field-contact_name", "林知远");
     clickLabel(el, "创始人 / 合伙人");
     setText(el, "field-mobile", MOBILE);
@@ -529,7 +532,7 @@ describe("图形验证码画布与输入校验", () => {
     const { container: el } = renderPage({ api });
     await goToStep3(el);
     await fillStep3(el, { sms: false });
-    const code = byTestId(el, "captcha-canvas").getAttribute("data-code") ?? "";
+    const code = TEST_CAPTCHA;
     const lower = code.toLowerCase();
     expect(lower).not.toBe(code);
     setText(el, "field-captcha", lower);

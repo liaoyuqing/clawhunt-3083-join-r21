@@ -9,7 +9,8 @@ import { SummaryView } from "./components/SummaryView";
 import { SuccessView } from "./components/SuccessView";
 import { buildPayload, CaptchaError, createMockApi, maskMobile, readUtm, type CaptchaToken, type JoinApi } from "./lib/api";
 import { clearDraft, loadDraft, saveDraft } from "./lib/draft";
-import { generateCaptchaText, hasErrors, firstErrorOf, validateCompany, validateContact, validateIntent, BP_MAX_BYTES } from "./lib/validation";
+import { hasErrors, firstErrorOf, validateCompany, validateContact, validateIntent, BP_MAX_BYTES } from "./lib/validation";
+import { nextCaptchaCode } from "./lib/captcha-source";
 
 const { StepItem } = Steps;
 const STEP_TITLES = ["企业信息", "需求意向", "联系人确认"];
@@ -33,7 +34,7 @@ export function JoinPage({ api, initialForm, search }: JoinPageProps) {
   const [intentErrors, setIntentErrors] = useState<Partial<Record<keyof IntentInfo, string>>>({});
   const [contactErrors, setContactErrors] = useState<Partial<Record<keyof ContactInfo, string>>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const [captchaCode, setCaptchaCode] = useState(() => generateCaptchaText(4));
+  const [captchaCode, setCaptchaCode] = useState(() => nextCaptchaCode());
   /* 图形验证码令牌只放内存：绑定当前手机号、一次性、TTL 5 分钟；不进 sessionStorage。 */
   const [captchaToken, setCaptchaToken] = useState<CaptchaToken | null>(null);
   const captchaTokenRef = useRef<CaptchaToken | null>(null);
@@ -178,7 +179,7 @@ export function JoinPage({ api, initialForm, search }: JoinPageProps) {
   }, [current, form.contact.mobile]);
 
   const refreshCaptcha = () => {
-    setCaptchaCode(generateCaptchaText(4));
+    setCaptchaCode(nextCaptchaCode());
     markDirty();
     setForm((f) => ({ ...f, contact: { ...f.contact, captcha: "" } }));
     void issueCaptcha(form.contact.mobile);
@@ -263,7 +264,7 @@ export function JoinPage({ api, initialForm, search }: JoinPageProps) {
       if (err instanceof CaptchaError) {
         captchaTokenRef.current = null;
         setCaptchaToken(null);
-        setCaptchaCode(generateCaptchaText(4));
+        setCaptchaCode(nextCaptchaCode());
         setForm((f) => ({ ...f, contact: { ...f.contact, captcha: "" } }));
       }
       setSubmitError(err instanceof Error ? err.message : "提交失败，请稍后重试");

@@ -63,11 +63,11 @@ export function CaptchaBox({ code, onRefresh, issued = false, width = 112, heigh
       type="button"
       className="captcha-box"
       title="看不清？点击换一张"
-      aria-label={`换一张图形验证码（当前 ${code}）`}
+      aria-label="换一张图形验证码"
       data-testid="captcha-box"
       onClick={onRefresh}
     >
-      <canvas ref={ref} width={width} height={height} data-testid="captcha-canvas" data-code={code} />
+      <canvas ref={ref} width={width} height={height} data-testid="captcha-canvas" />
       <span className="captcha-token" data-testid="captcha-token-state" data-token-ready={issued ? "1" : "0"} hidden>
         {issued ? "令牌已下发（绑定手机号，5 分钟内一次性提交有效）" : "令牌未下发"}
       </span>

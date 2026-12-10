@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "shots": "node scripts/capture.mjs --out publish",
     "demo": "node scripts/demo.mjs --out publish",
-    "determinism": "node scripts/determinism.mjs"
+    "determinism": "node scripts/determinism.mjs",
+    "check:prod": "node scripts/prod-check.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "5.0.4",
