@@ -97,6 +97,21 @@ describe("三步流程与每步校验", () => {
     expect(el.textContent).toContain("企业简介不超过 500 字（当前 501 字）");
   });
 
+  it("其余字段全合法、仅简介 501 字时，第 1 步依然进不了第 2 步", async () => {
+    const { container: el } = renderPage();
+    setText(el, "field-company_name", COMPANY);
+    await pickStep1Selects(el);
+    fireEvent.change(byTestId(el, "field-intro"), { target: { value: "字".repeat(501) } });
+    await waitFor(() => expect(byTestId(el, "intro-counter").textContent).toBe("501 / 500"));
+    fireEvent.click(byTestId(el, "btn-next"));
+    await waitFor(() => expect(byTestId(el, "error-intro").textContent).toBe("企业简介不超过 500 字（当前 501 字）"));
+    expect(el.querySelector("[data-step=\"2\"]")).toBeNull();
+    expect(byTestId(el, "step-error-banner")).toBeInTheDocument();
+    fireEvent.change(byTestId(el, "field-intro"), { target: { value: "字".repeat(500) } });
+    fireEvent.click(byTestId(el, "btn-next"));
+    await waitFor(() => expect(el.querySelector("[data-step=\"2\"]")).not.toBeNull());
+  });
+
   it("第 1 步填完才能进第 2 步；第 2 步校验通过才能进第 3 步；可逐级回退且内容保留", async () => {
     const { container: el } = renderPage();
     await goToStep2(el);

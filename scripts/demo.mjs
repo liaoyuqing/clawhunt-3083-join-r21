@@ -97,6 +97,19 @@ const utm = lib.readUtm("?utm_source=test&utm_medium=shot&utm_campaign=ac1");
 const payload = lib.buildPayload(lib.EMPTY_FORM, utm);
 log("[7] utm " + JSON.stringify(payload.utm) + " form_version=" + payload.form_version);
 
+/* 6. 简介上限是硬约束：其余字段全合法，只把简介塞成 501 字，第 1 步依然不能前进 */
+const otherFieldsValid = {
+  ...lib.EMPTY_FORM,
+  company: { ...lib.EMPTY_FORM.company, company_name: "游隼数据科技有限公司", industry: "digital_economy", scale: "medium", founded_year: "2016", intro: long },
+  intent: { intent_types: ["office_space"], seats: 18, move_in_month: "2026-12", channel: "referral", referral_note: "" },
+  contact: { ...lib.EMPTY_FORM.contact, contact_name: "林知远", title: "founder", mobile, sms_code: sms, captcha: cap, agreed: true }
+};
+const othersErrors = { ...lib.validateCompany({ ...otherFieldsValid.company, intro: "正常的简介" }), ...lib.validateIntent(otherFieldsValid.intent), ...lib.validateContact(otherFieldsValid.contact, cap) };
+const blockedErrors = lib.validateCompany(otherFieldsValid.company);
+const others_valid = Object.keys(othersErrors).length === 0;
+const canAdvance = others_valid && Object.keys(blockedErrors).length === 0;
+log("[8] intro_blocks_next_with_others_valid others_valid=" + others_valid + " intro_len=" + lib.countChars(long) + " can_advance=" + canAdvance + " error_intro=\"" + blockedErrors.intro + "\"");
+
 const expectations = [
   emptyAll.length >= 5,
   acceptedLen === 501 && Boolean(introError),
@@ -104,7 +117,8 @@ const expectations = [
   preset.status === "duplicate" && preset.application_no === lib.DUPLICATE_APPLICATION_NO,
   presetAgain.application_no === preset.application_no,
   fresh.status === "created" && freshAgain.status === "duplicate" && freshAgain.application_no === fresh.application_no,
-  payload.utm.utm_source === "test" && payload.utm.utm_campaign === "ac1" && payload.utm.utm_medium === "shot"
+  payload.utm.utm_source === "test" && payload.utm.utm_campaign === "ac1" && payload.utm.utm_medium === "shot",
+  others_valid && !canAdvance
 ];
 const failed = expectations.filter((ok) => !ok).length;
 log("[summary] checks=" + expectations.length + " failed=" + failed);

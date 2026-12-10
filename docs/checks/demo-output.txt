@@ -6,5 +6,6 @@
 [5] first_submit status=created no=JN-2026-550000
 [6] repeat_submit status=duplicate no=JN-2026-550000 same_as_first=true
 [7] utm {"utm_source":"test","utm_medium":"shot","utm_campaign":"ac1"} form_version=join-form/1.0.0
-[summary] checks=7 failed=0
+[8] intro_blocks_next_with_others_valid others_valid=true intro_len=501 can_advance=false error_intro="企业简介不超过 500 字（当前 501 字）"
+[summary] checks=8 failed=0
 DEMO_EXIT=0
