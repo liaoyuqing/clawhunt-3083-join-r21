@@ -83,6 +83,20 @@ describe("三步流程与每步校验", () => {
     expect((byTestId(el, "field-intro") as HTMLTextAreaElement).value).toHaveLength(500);
   });
 
+  it("简介第 501 字能真实输入（无 maxlength），计数变红、字段报错且不能进第 2 步", async () => {
+    const { container: el } = renderPage();
+    expect((byTestId(el, "field-intro") as HTMLTextAreaElement).hasAttribute("maxlength")).toBe(false);
+    fireEvent.change(byTestId(el, "field-intro"), { target: { value: "字".repeat(501) } });
+    await waitFor(() => expect(byTestId(el, "intro-counter").textContent).toBe("501 / 500"));
+    expect(byTestId(el, "intro-counter").className).toContain("over");
+    expect((byTestId(el, "field-intro") as HTMLTextAreaElement).value).toHaveLength(501);
+    await pickStep1Selects(el);
+    fireEvent.click(byTestId(el, "btn-next"));
+    await waitFor(() => expect(byTestId(el, "error-intro").textContent).toBe("企业简介不超过 500 字（当前 501 字）"));
+    expect(el.querySelector("[data-step=\"2\"]")).toBeNull();
+    expect(el.textContent).toContain("企业简介不超过 500 字（当前 501 字）");
+  });
+
   it("第 1 步填完才能进第 2 步；第 2 步校验通过才能进第 3 步；可逐级回退且内容保留", async () => {
     const { container: el } = renderPage();
     await goToStep2(el);

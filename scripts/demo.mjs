@@ -61,11 +61,11 @@ const emptyAll = lib.validateAll({ ...lib.EMPTY_FORM, contact: { ...lib.EMPTY_FO
 log("[1] empty_form company=" + emptyErrors[0] + " intent=" + emptyErrors[1] + " contact=" + emptyErrors[2] + " total=" + emptyAll.length);
 log("[1b] empty_form messages=" + JSON.stringify(emptyAll));
 
-/* 2. 企业简介 500 字上限与计数（输入框用 maxlength 截断，校验按码点计数） */
+/* 2. 企业简介 500 字上限：输入框不设 maxlength，501 字原样保留，靠校验与计数拦截 */
 const long = "专".repeat(501);
-const clamped = Array.from(long).slice(0, lib.INTRO_MAX).join("");
 const introError = lib.validateCompany({ ...lib.EMPTY_FORM.company, company_name: "游隼数据科技有限公司", intro: long }).intro;
-log("[2] intro_limit max=" + lib.INTRO_MAX + " input_len=" + lib.countChars(long) + " input_has_error=" + Boolean(introError) + " clamped_len=" + lib.countChars(clamped) + " counter=\"" + lib.countChars(clamped) + " / " + lib.INTRO_MAX + "\"");
+const acceptedLen = lib.countChars(long);
+log("[2] intro_limit max=" + lib.INTRO_MAX + " input_len=" + acceptedLen + " input_has_error=" + Boolean(introError) + " can_advance=" + !introError + " counter=\"" + acceptedLen + " / " + lib.INTRO_MAX + "\" message=\"" + introError + "\"");
 
 /* 3. 会话暂存白名单：不出现手机号与验证码 */
 const storage = memoryStorage();
@@ -73,7 +73,7 @@ const mobile = "13800138000";
 const sms = "654321";
 const filled = {
   ...lib.EMPTY_FORM,
-  company: { ...lib.EMPTY_FORM.company, company_name: "游隼数据科技有限公司", intro: clamped.slice(0, 32) },
+  company: { ...lib.EMPTY_FORM.company, company_name: "游隼数据科技有限公司", intro: long.slice(0, 32) },
   contact: { ...lib.EMPTY_FORM.contact, contact_name: "林知远", mobile, sms_code: sms, captcha: cap, agreed: true }
 };
 lib.saveDraft(filled, storage);
@@ -99,7 +99,7 @@ log("[7] utm " + JSON.stringify(payload.utm) + " form_version=" + payload.form_v
 
 const expectations = [
   emptyAll.length >= 5,
-  lib.countChars(clamped) === 500 && Boolean(introError),
+  acceptedLen === 501 && Boolean(introError),
   !raw.includes(mobile) && !raw.includes(sms) && !raw.includes(cap),
   preset.status === "duplicate" && preset.application_no === lib.DUPLICATE_APPLICATION_NO,
   presetAgain.application_no === preset.application_no,

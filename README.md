@@ -36,7 +36,7 @@ src/lib/draft.ts            会话暂存白名单 / 读取 / 清除
 src/lib/api.ts              mock 接口与真实接口对接点
 e2e/join-flow.spec.ts       Playwright 端到端用例
 scripts/capture.mjs         截图脚本（Playwright 起本地服务，仅监听回环地址）
-scripts/demo.mjs            离线确定性演示：校验、截断、暂存白名单、duplicate 编号规则
+scripts/demo.mjs            离线确定性演示：校验、500 字上限拦截、暂存白名单、duplicate 编号规则
 docs/screenshots/           验收截图
 docs/checks/ac-states.log   截图脚本采集到的真实状态文本
 ```

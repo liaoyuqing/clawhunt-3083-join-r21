@@ -22,11 +22,20 @@ describe("企业信息校验", () => {
     expect(validateCompany({ ...goodCompany, founded_year: String(new Date().getFullYear() + 1) }).founded_year).toBeTruthy();
   });
 
-  it("企业简介 500 字为上限，按 Unicode 码点计数", () => {
+  it("企业简介按 Unicode 码点计数", () => {
     expect(countChars("汉字")).toBe(2);
     expect(countChars("😀")).toBe(1);
+  });
+
+  it("企业简介恰好 500 字通过", () => {
+    expect(countChars("字".repeat(500))).toBe(500);
     expect(validateCompany({ ...goodCompany, intro: "字".repeat(500) }).intro).toBeUndefined();
-    expect(validateCompany({ ...goodCompany, intro: "字".repeat(501) }).intro).toBe("企业简介不超过 500 字（当前 501 字）");
+  });
+
+  it("企业简介 501 字报错并带当前字数", () => {
+    const errors = validateCompany({ ...goodCompany, intro: "字".repeat(501) });
+    expect(errors.intro).toBe("企业简介不超过 500 字（当前 501 字）");
+    expect(Object.keys(errors)).toContain("intro");
   });
 
   it("合法企业信息通过", () => {

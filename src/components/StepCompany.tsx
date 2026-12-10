@@ -108,7 +108,6 @@ export function StepCompany(props: StepCompanyProps) {
           <Textarea
             data-testid="field-intro"
             value={value.intro}
-            maxlength={INTRO_MAX}
             autosize={{ minRows: 4, maxRows: 8 }}
             status={errors.intro ? "error" : undefined}
             placeholder="不超过 500 字"
