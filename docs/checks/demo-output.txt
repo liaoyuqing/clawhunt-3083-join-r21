@@ -8,5 +8,7 @@
 [7] utm {"utm_source":"test","utm_medium":"shot","utm_campaign":"ac1"} form_version=join-form/1.0.0
 [8] intro_blocks_next_with_others_valid others_valid=true intro_len=501 can_advance=false error_intro="企业简介不超过 500 字（当前 501 字）"
 [9] captcha_required_blocks_submit blocked=true submit_calls=0 code=CAPTCHA_REQUIRED ttl_seconds=300
-[summary] checks=9 failed=0
+[10] utm_payload_sanitized utm_payload_has_angle=false has_quote=false len=81 utm_source="imgsrcxonerroralert1" utm_campaign="abcdef"
+[11] route_join route_join=true other="/join?x=1" join="/join?a=1" path="/join"
+[summary] checks=11 failed=0
 DEMO_EXIT=0

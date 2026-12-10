@@ -40,8 +40,11 @@ async function goToStep(page: Page, step: number) {
 
 test("三步表单走完并提交成功，sessionStorage 不含手机号与验证码", async ({ page }) => {
   await page.goto("/join?utm_source=test&utm_medium=e2e&utm_campaign=ac1");
+  expect(new URL(page.url()).pathname).toBe("/join");
+  expect(new URL(page.url()).search).toBe("?utm_source=test&utm_medium=e2e&utm_campaign=ac1");
   await page.evaluate(() => window.sessionStorage.clear());
   await page.reload();
+  expect(new URL(page.url()).pathname).toBe("/join");
   await goToStep(page, 1);
 
   // 步骤 1 校验：必填为空时无法进入第 2 步
@@ -234,4 +237,13 @@ test("移动端 390x844 三步均无横向溢出，步骤指示器互不压叠",
   expect(maxBar).toBeLessThanOrEqual(0);
   console.log("[mobile] overflow_steps=" + MOBILE_STATES.length + " max_overflow_px=" + maxOverflow + " max_stepsbar_overflow_px=" + maxBar);
   await context.close();
+});
+
+test("非 /join 路径进入后被 replaceState 到 /join，query 原样保留", async ({ page }) => {
+  await page.goto("/other?utm_source=deep&utm_medium=e2e");
+  await expect(page.getByTestId("app-route")).toHaveAttribute("data-route", "/join?utm_source=deep&utm_medium=e2e");
+  const url = new URL(page.url());
+  expect(url.pathname).toBe("/join");
+  expect(url.search).toBe("?utm_source=deep&utm_medium=e2e");
+  await expect(page.getByTestId("field-company_name")).toBeVisible();
 });

@@ -33,7 +33,8 @@ const ENTRY = [
   "export { validateCompany, validateIntent, validateContact, validateAll, hasErrors, INTRO_MAX, countChars } from \"./src/lib/validation.ts\";",
   "export { saveDraft, loadDraft, DRAFT_STORAGE_KEY } from \"./src/lib/draft.ts\";",
   "export { createMockApi, buildPayload, readUtm, DUPLICATE_APPLICATION_NO, DUPLICATE_MOBILE, CAPTCHA_TTL_SECONDS } from \"./src/lib/api.ts\";",
-  "export { EMPTY_FORM } from \"./src/types.ts\";"
+  "export { EMPTY_FORM } from \"./src/types.ts\";",
+  "export { resolveRoute, JOIN_PATH } from \"./src/App.tsx\";"
 ].join("\n");
 
 async function loadLib() {
@@ -137,6 +138,13 @@ log(
   "[10] utm_payload_sanitized utm_payload_has_angle=" + utmPayloadHasAngle + " has_quote=" + utmPayloadHasQuote +
     " len=" + hostileJson.length + " utm_source=\"" + hostileUtm.utm_source + "\" utm_campaign=\"" + hostileUtm.utm_campaign + "\""
 );
+/* 11. 入口路由：任意路径归一到 /join，query（含 utm）原样保留 */
+const routeOther = lib.resolveRoute("/other?x=1");
+const routeJoin = lib.resolveRoute("/join?a=1");
+const routeJoinOk = routeOther === "/join?x=1" && routeJoin === "/join?a=1" && lib.JOIN_PATH === "/join";
+log(
+  "[11] route_join route_join=" + routeJoinOk + " other=\"" + routeOther + "\" join=\"" + routeJoin + "\" path=\"" + lib.JOIN_PATH + "\""
+);
 const expectations = [
   emptyAll.length >= 5,
   acceptedLen === 501 && Boolean(introError),
@@ -147,7 +155,8 @@ const expectations = [
   payload.utm.utm_source === "test" && payload.utm.utm_campaign === "ac1" && payload.utm.utm_medium === "shot",
   others_valid && !canAdvance,
   blocked,
-  !utmPayloadHasAngle && !utmPayloadHasQuote && hostileUtm.utm_source === "imgsrcxonerroralert1"
+  !utmPayloadHasAngle && !utmPayloadHasQuote && hostileUtm.utm_source === "imgsrcxonerroralert1",
+  routeJoinOk
 ];
 const failed = expectations.filter((ok) => !ok).length;
 log("[summary] checks=" + expectations.length + " failed=" + failed);
