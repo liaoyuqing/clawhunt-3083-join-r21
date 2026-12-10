@@ -497,3 +497,47 @@ describe("确认摘要与商业计划书上传", () => {
     expect(el.querySelector("[data-testid=bp-attachment]")).toBeNull();
   });
 });
+
+describe("图形验证码画布与输入校验", () => {
+  function spyApi() {
+    const base = createMockApi({ rand: () => 0.5, uploadTickMs: 0 });
+    base.uploadBusinessPlan = async (_file, onProgress) => { onProgress(100); };
+    const submit = vi.fn<JoinApi["submit"]>(base.submit);
+    const api: JoinApi = { ...base, submit };
+    return { api, submit };
+  }
+  it("第 3 步渲染 canvas 画布，图形验证码留空时不能提交、也不调接口", async () => {
+    const { api, submit } = spyApi();
+    const { container: el } = renderPage({ api });
+    await goToStep3(el);
+    await waitFor(() => expect(byTestId(el, "captcha-canvas")).toBeInTheDocument());
+    const canvas = byTestId(el, "captcha-canvas");
+    expect(canvas.tagName).toBe("CANVAS");
+    expect((canvas.getAttribute("data-code") ?? "").length).toBeGreaterThanOrEqual(4);
+    setText(el, "field-contact_name", "林知远");
+    clickLabel(el, "创始人 / 合伙人");
+    setText(el, "field-mobile", MOBILE);
+    setText(el, "field-sms_code", SMS_CODE);
+    fireEvent.click(inputInside(el, "field-agreed"));
+    fireEvent.click(byTestId(el, "btn-submit"));
+    await waitFor(() => expect(el.textContent).toContain("请填写图形验证码"));
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("图形验证码不区分大小写：输入小写也能通过校验", async () => {
+    const { api, submit } = spyApi();
+    const { container: el } = renderPage({ api });
+    await goToStep3(el);
+    await fillStep3(el, { sms: false });
+    const code = byTestId(el, "captcha-canvas").getAttribute("data-code") ?? "";
+    const lower = code.toLowerCase();
+    expect(lower).not.toBe(code);
+    setText(el, "field-captcha", lower);
+    /* 输入框把字母统一转大写（不区分大小写的实现方式之一），断言输入后被规整成大写 */
+    await waitFor(() => expect(captchaInput(el).value).toBe(code.toUpperCase()));
+    fireEvent.click(byTestId(el, "btn-submit"));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await waitFor(() => expect(byTestId(el, "success-card")).toBeInTheDocument(), { timeout: 3000 });
+    expect(el.textContent).not.toContain("图形验证码不正确");
+  });
+});

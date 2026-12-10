@@ -86,8 +86,7 @@ test("三步表单走完并提交成功，sessionStorage 不含手机号与验�
   await page.getByTestId("field-sms_code").locator("input").fill("654321");
   // 图形验证码令牌是异步签发的：等 token-ready=1 再读验证码，避免中途重绘
   await expect(page.getByTestId("captcha-token-state")).toHaveAttribute("data-token-ready", "1");
-  const captcha = (await page.getByTestId("captcha-box").getAttribute("aria-label")) ?? "";
-  const code = captcha.split("当前 ")[1].split("）")[0];
+  const code = (await page.getByTestId("captcha-canvas").getAttribute("data-code")) ?? "";
   await page.getByTestId("field-captcha").locator("input").fill(code);
   await page.getByTestId("field-agreed").locator(".t-checkbox__input").click();
 
@@ -118,8 +117,7 @@ test("已存在申请的手机号再提交，走同一套已收到提示", async
   await page.getByTestId("field-mobile").locator("input").fill("13900001111");
   await page.getByTestId("field-sms_code").locator("input").fill("654321");
   await expect(page.getByTestId("captcha-token-state")).toHaveAttribute("data-token-ready", "1");
-  const aria = (await page.getByTestId("captcha-box").getAttribute("aria-label")) ?? "";
-  await page.getByTestId("field-captcha").locator("input").fill(aria.split("当前 ")[1].split("）")[0]);
+  await page.getByTestId("field-captcha").locator("input").fill((await page.getByTestId("captcha-canvas").getAttribute("data-code")) ?? "");
   await page.getByTestId("field-agreed").locator(".t-checkbox__input").click();
   await page.getByTestId("btn-submit").click();
   await expect(page.getByTestId("success-card")).toHaveAttribute("data-result-status", "duplicate");

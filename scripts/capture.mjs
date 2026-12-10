@@ -96,8 +96,7 @@ async function main() {
     await page.screenshot({ path: resolve(SHOTS, "step3-contact.png"), fullPage: true });
 
     await page.getByTestId("field-sms_code").locator("input").fill("654321");
-    const aria = (await page.getByTestId("captcha-box").getAttribute("aria-label")) ?? "";
-    const code = aria.split("当前 ")[1].split("）")[0];
+    const code = (await page.getByTestId("captcha-canvas").getAttribute("data-code")) ?? "";
     await page.getByTestId("field-captcha").locator("input").fill(code);
     await page.getByTestId("field-agreed").locator(".t-checkbox__input").click();
     note(`captcha=${code} summary="${(await page.getByTestId("summary").innerText()).replace(/\s+/g, " ").slice(0, 160)}"`);
@@ -148,8 +147,7 @@ async function main() {
     await duplicate.locator(".t-radio__label", { hasText: "创始人 / 合伙人" }).first().click();
     await duplicate.getByTestId("field-mobile").locator("input").fill("13900001111");
     await duplicate.getByTestId("field-sms_code").locator("input").fill("654321");
-    const aria2 = (await duplicate.getByTestId("captcha-box").getAttribute("aria-label")) ?? "";
-    await duplicate.getByTestId("field-captcha").locator("input").fill(aria2.split("当前 ")[1].split("）")[0]);
+    await duplicate.getByTestId("field-captcha").locator("input").fill((await duplicate.getByTestId("captcha-canvas").getAttribute("data-code")) ?? "");
     await duplicate.getByTestId("field-agreed").locator(".t-checkbox__input").click();
     await duplicate.getByTestId("btn-submit").click();
     await duplicate.getByTestId("success-card").waitFor();

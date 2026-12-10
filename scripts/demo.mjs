@@ -2,7 +2,7 @@
 // 运行：node scripts/demo.mjs（或 npm run demo），结果写入 docs/checks/demo-output.txt，末行 DEMO_EXIT=0。
 // 源码是 TS，这里用 esbuild（package.json 已声明）把入口打进内存再 import，避免任何全局安装。
 import { build } from "esbuild";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -186,6 +186,19 @@ log(
     " has_utm=" + /utm|leak/.test(leakRaw) + " has_mobile=" + leakRaw.includes(mobile)
 );
 
+/* 14. 源码静态检查：用户数据只走 React 文本节点，全量 src 没有 innerHTML/dangerouslySetInnerHTML */
+const srcFiles = [];
+const walkSrc = (dir) => {
+  for (const name of readdirSync(dir)) {
+    const full = resolve(dir, name);
+    if (statSync(full).isDirectory()) walkSrc(full);
+    else if (/\.(ts|tsx)$/.test(name)) srcFiles.push(readFileSync(full, "utf8"));
+  }
+};
+walkSrc(resolve(ROOT, "src"));
+const srcJoined = srcFiles.join("\n");
+const noInnerHtml = !/innerHTML/.test(srcJoined) && !/dangerouslySetInnerHTML/.test(srcJoined) && !/insertAdjacentHTML/.test(srcJoined);
+log("[14] xss_static no_inner_html=" + noInnerHtml + " src_files=" + srcFiles.length + " inner_html_hits=" + (srcJoined.match(/innerHTML/g) ?? []).length);
 const expectations = [
   emptyAll.length >= 5,
   acceptedLen === 501 && Boolean(introError),
@@ -199,7 +212,8 @@ const expectations = [
   !utmPayloadHasAngle && !utmPayloadHasQuote && hostileUtm.utm_source === "imgsrcxonerroralert1",
   routeJoinOk,
   routeKeepOk && routeKeepJoin === "/join?utm_source=test",
-  draftExcludesUtm
+  draftExcludesUtm,
+  noInnerHtml && srcFiles.length > 10
 ];
 const failed = expectations.filter((ok) => !ok).length;
 log("[summary] checks=" + expectations.length + " failed=" + failed);

@@ -53,8 +53,7 @@ export function clickId(container: ParentNode, testId: string) {
 }
 
 export function captchaAnswer(container: ParentNode): string {
-  const label = byTestId(container, "captcha-box").getAttribute("aria-label") ?? "";
-  return /当前 ([A-Z0-9]+)/.exec(label)?.[1] ?? "";
+  return byTestId(container, "captcha-canvas").getAttribute("data-code") ?? "";
 }
 
 export function summaryText(container: ParentNode, testId: string): string {

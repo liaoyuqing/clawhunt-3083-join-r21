@@ -67,7 +67,7 @@ export function CaptchaBox({ code, onRefresh, issued = false, width = 112, heigh
       data-testid="captcha-box"
       onClick={onRefresh}
     >
-      <canvas ref={ref} width={width} height={height} />
+      <canvas ref={ref} width={width} height={height} data-testid="captcha-canvas" data-code={code} />
       <span className="captcha-token" data-testid="captcha-token-state" data-token-ready={issued ? "1" : "0"} hidden>
         {issued ? "令牌已下发（绑定手机号，5 分钟内一次性提交有效）" : "令牌未下发"}
       </span>
