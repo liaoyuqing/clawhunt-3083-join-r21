@@ -1,10 +1,11 @@
 import type { JoinFormState, JoinSubmitPayload, JoinSubmitResult, UtmParams } from "../types";
 import { CAPTCHA_CHARS } from "../options";
+import { duplicateApplicationNo } from "./mock-config";
 
 export const FORM_VERSION = "join-form/1.0.0";
 export const SMS_COOLDOWN_SECONDS = 60;
-/** 演示环境里「后端已存在的那条申请」的编号：duplicate 分支沿用这条申请的编号，不另外生成。 */
-export const DUPLICATE_APPLICATION_NO = "JN-2026-004271";
+/** 兼容旧引用：编号来自 src/lib/mock-config.ts（可用 VITE_DUPLICATE_APPLICATION_NO 覆盖）。 */
+export const DUPLICATE_APPLICATION_NO = duplicateApplicationNo;
 /** 演示环境里被 mock 视为「后端已存在申请」的手机号（虚构号码）。 */
 export const DUPLICATE_MOBILE = "13900001111";
 
