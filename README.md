@@ -28,7 +28,7 @@ npm run preview             # 预览构建产物，127.0.0.1:4318
 
 ```
 npm run typecheck           # tsc -b，0 错误
-npm test                    # Vitest + React Testing Library，87 用例 / 11 文件（含 sessionStorage 白名单与恢复校验、utm 净化、图形码 canvas 绘制、XSS 文本节点、自由文本上限）
+npm test                    # Vitest + React Testing Library，93 用例 / 11 文件（含 sessionStorage 白名单与恢复校验、原型污染防护、控制字符拦截、utm 净化、图形码 canvas 绘制、XSS 文本节点、自由文本上限）
 npm run test:e2e            # Playwright 6 用例：三步并断言成功页、duplicate 分支、PDF 上传、假时钟走完 60 秒倒计时边界、移动端溢出、非 /join 入口归一
 npm run demo                # 纯 Node 离线跑核心逻辑（不启浏览器），输出 docs/checks/demo-output.txt，末行 DEMO_EXIT=0
 npm run shots               # 重新生成 publish/docs/screenshots 截图与 publish/docs/checks/ac-states.log

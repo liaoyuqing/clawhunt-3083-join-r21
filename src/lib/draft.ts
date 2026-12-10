@@ -1,6 +1,6 @@
 import type { JoinFormState } from "../types";
 import { CHANNEL_OPTIONS, INDUSTRY_OPTIONS, INTENT_OPTIONS, SCALE_OPTIONS, TITLE_OPTIONS } from "../options";
-import { COMPANY_NAME_MAX, CONTACT_NAME_MAX, INTRO_MAX, REFERRAL_NOTE_MAX, WECHAT_MAX } from "./validation";
+import { CONTROL_CHARS_RE, COMPANY_NAME_MAX, CONTACT_NAME_MAX, INTRO_MAX, REFERRAL_NOTE_MAX, WECHAT_MAX } from "./validation";
 
 export const DRAFT_STORAGE_KEY = "join.form.draft.v1";
 
@@ -29,19 +29,29 @@ export const STORAGE_WHITELIST = [
 /** 明确禁止落盘的字段（手机号 / 短信验证码 / 图形验证码 / 附件 / 授权勾选）。 */
 export const STORAGE_DENYLIST = ["contact.mobile", "contact.sms_code", "contact.captcha", "contact.agreed", "business_plan"] as const;
 
+/** 原型链上的危险键：任何路径拼接都不允许经过这里，避免原型污染。 */
+export const BLOCKED_KEYS = ["__proto__", "constructor", "prototype"] as const;
+
+function isBlockedKey(key: string): boolean {
+  return (BLOCKED_KEYS as readonly string[]).includes(key);
+}
+
 function getPath(source: Record<string, unknown>, path: string): unknown {
   return path.split(".").reduce<unknown>((acc, key) => {
-    if (acc && typeof acc === "object") return (acc as Record<string, unknown>)[key];
-    return undefined;
+    if (isBlockedKey(key) || !acc || typeof acc !== "object") return undefined;
+    return Object.prototype.hasOwnProperty.call(acc, key) ? (acc as Record<string, unknown>)[key] : undefined;
   }, source);
 }
 
 function setPath(target: Record<string, unknown>, path: string, value: unknown): void {
   const keys = path.split(".");
+  if (keys.some(isBlockedKey)) return;
   let cursor: Record<string, unknown> = target;
   for (let i = 0; i < keys.length - 1; i += 1) {
     const key = keys[i];
-    if (typeof cursor[key] !== "object" || cursor[key] === null) cursor[key] = {};
+    if (typeof cursor[key] !== "object" || cursor[key] === null) {
+      Object.defineProperty(cursor, key, { value: {}, writable: true, enumerable: true, configurable: true });
+    }
     cursor = cursor[key] as Record<string, unknown>;
   }
   cursor[keys[keys.length - 1]] = value;
@@ -61,7 +71,8 @@ export function pickStorable(state: JoinFormState): Record<string, unknown> {
 
 /** 恢复草稿时的单字段校验：类型不对、越界或不在枚举内的一律丢弃，回落空值。 */
 export function sanitizeDraftValue(path: string, value: unknown): unknown {
-  const text = (max: number): unknown => (typeof value === "string" && Array.from(value).length <= max ? value : undefined);
+  const text = (max: number): unknown =>
+    typeof value === "string" && Array.from(value).length <= max && !CONTROL_CHARS_RE.test(value) ? value : undefined;
   const isOption = (options: { value: string }[]): boolean => typeof value === "string" && options.some((o) => o.value === value);
   switch (path) {
     case "company.company_name":
@@ -144,6 +155,7 @@ export function loadDraft(empty: JoinFormState, storage?: StorageLike | null): J
     const data = parsed?.data ?? {};
     const merged: Record<string, unknown> = JSON.parse(JSON.stringify(empty));
     for (const path of STORAGE_WHITELIST) {
+      if (!(STORAGE_WHITELIST as readonly string[]).includes(path)) continue;
       const clean = sanitizeDraftValue(path, getPath(data, path));
       if (clean !== undefined) setPath(merged, path, clean);
     }

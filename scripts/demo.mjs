@@ -31,7 +31,8 @@ function memoryStorage() {
 
 const ENTRY = [
   "export { validateCompany, validateIntent, validateContact, validateAll, hasErrors, INTRO_MAX, countChars, CONTACT_NAME_MAX, WECHAT_MAX, REFERRAL_NOTE_MAX } from \"./src/lib/validation.ts\";",
-  "export { saveDraft, loadDraft, DRAFT_STORAGE_KEY } from \"./src/lib/draft.ts\";",
+  "export { hasControlChars } from \"./src/lib/validation.ts\";",
+  "export { saveDraft, loadDraft, DRAFT_STORAGE_KEY, BLOCKED_KEYS, sanitizeDraftValue } from \"./src/lib/draft.ts\";",
   "export { createMockApi, buildPayload, readUtm, DUPLICATE_APPLICATION_NO, DUPLICATE_MOBILE, CAPTCHA_TTL_SECONDS } from \"./src/lib/api.ts\";",
   "export { EMPTY_FORM } from \"./src/types.ts\";",
   "export { resolveRoute, JOIN_PATH } from \"./src/App.tsx\";"
@@ -210,6 +211,20 @@ const contactNameOk = !lib.validateContact({ ...goodContactBase, contact_name: l
 const referralOk = !lib.validateIntent({ ...goodIntentBase, referral_note: longText(200) }).referral_note;
 const overLimitBlocked = contactNameOver && wechatOver && referralOver && contactNameOk && referralOk;
 log("[15] free_text_limits contact_name_max=" + lib.CONTACT_NAME_MAX + " wechat_max=" + lib.WECHAT_MAX + " referral_note_max=" + lib.REFERRAL_NOTE_MAX + " over_limit_blocked=" + overLimitBlocked);
+/* 16. 原型污染纵深防御：草稿里的 __proto__ 既污染不到 Object.prototype，也不会出现在白名单路径上 */
+const hostileStore = memoryStorage();
+hostileStore.setItem(lib.DRAFT_STORAGE_KEY, '{"version":1,"data":{"__proto__":{"polluted":"yes"},"company":{"__proto__":{"polluted":"yes"},"company_name":"正常公司"}}}');
+const polluted = lib.loadDraft(JSON.parse(JSON.stringify(lib.EMPTY_FORM)), hostileStore);
+const protoPolluted = ({}).polluted !== undefined || Object.prototype.polluted !== undefined || JSON.stringify(polluted).includes("polluted");
+const keysBlocked = lib.BLOCKED_KEYS.length;
+log("[16] proto_guard proto_polluted=" + protoPolluted + " keys_blocked=" + keysBlocked + " restored_name=" + (polluted.company.company_name === "正常公司"));
+
+/* 17. 不可见控制字符：提交前拦截，换行仍然允许 */
+const controlBase = { ...lib.EMPTY_FORM.contact, contact_name: "林知远", title: "founder", mobile: "13800001111", sms_code: "123456", captcha: cap, agreed: true };
+const controlBlocked = Boolean(lib.validateContact({ ...controlBase, contact_name: "林" + String.fromCharCode(7) + "知远" }, cap).contact_name)
+  && Boolean(lib.validateCompany({ ...lib.EMPTY_FORM.company, company_name: "游隼" + String.fromCharCode(0) + "数据", industry: "digital_economy", scale: "medium", founded_year: "2016", intro: "简介" }).company_name);
+const newlineAllowed = lib.validateCompany({ ...lib.EMPTY_FORM.company, company_name: "游隼数据", industry: "digital_economy", scale: "medium", founded_year: "2016", intro: "第一行\n第二行" }).intro === undefined;
+log("[17] control_chars control_blocked=" + controlBlocked + " newline_allowed=" + newlineAllowed);
 const expectations = [
   emptyAll.length >= 5,
   acceptedLen === 501 && Boolean(introError),
@@ -225,7 +240,9 @@ const expectations = [
   routeKeepOk && routeKeepJoin === "/join?utm_source=test",
   draftExcludesUtm,
   noInnerHtml && srcFiles.length > 10,
-  overLimitBlocked
+  overLimitBlocked,
+  !protoPolluted && keysBlocked === 3,
+  controlBlocked && newlineAllowed
 ];
 const failed = expectations.filter((ok) => !ok).length;
 log("[summary] checks=" + expectations.length + " failed=" + failed);

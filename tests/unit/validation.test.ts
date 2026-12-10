@@ -140,3 +140,22 @@ describe("自由文本长度上限", () => {
     expect(validateIntent({ ...goodIntent, referral_note: chars(201) }).referral_note).toBe("引荐说明不超过 200 字");
   });
 });
+describe("不可见控制字符", () => {
+  const baseCompany = { ...goodCompany };
+  const baseContact = { ...EMPTY_FORM.contact, contact_name: "林知远", title: "founder", mobile: "13800000000", sms_code: "123456", captcha: "ABCD", agreed: true };
+
+  it("企业名称含 NUL 时给出控制字符提示", () => {
+    const errors = validateCompany({ ...baseCompany, company_name: "游隼\u0000数据" });
+    expect(errors.company_name).toBe("企业名称含有不可见控制字符");
+  });
+
+  it("联系人姓名含 BEL 时给出控制字符提示", () => {
+    const errors = validateContact({ ...baseContact, contact_name: "林\u0007知远" }, "ABCD");
+    expect(errors.contact_name).toBe("联系人姓名含有不可见控制字符");
+  });
+
+  it("企业简介允许换行，NUL 仍被拦", () => {
+    expect(validateCompany({ ...baseCompany, intro: "第一行\n第二行" }).intro).toBeUndefined();
+    expect(validateCompany({ ...baseCompany, intro: "第一行\u0000" }).intro).toBe("企业简介含有不可见控制字符");
+  });
+});
