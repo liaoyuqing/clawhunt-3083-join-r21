@@ -1,24 +1,48 @@
-// 确定性自检：备份当前 ac-states.log → 再跑一次 capture → 归一化易变字段后逐行比对。
+// 确定性自检：确保基准日志存在（干净克隆里先跑一次 capture）→ 备份 → 再跑一次 capture → 归一化易变字段后逐行比对。
 // 运行：npm run determinism；打印 DETERMINISM_LINES / DETERMINISM_DIFFS，全等时追加 DETERMINISM_OK 并以 0 退出。
+// 结果同时写入 docs/checks/determinism.txt，便于随仓库一起留证。
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const LOG = resolve(ROOT, "publish/docs/checks/ac-states.log");
-const BACKUP = resolve(ROOT, "publish/docs/checks/ac-states.prev.log");
+const CHECKS = resolve(ROOT, "publish/docs/checks");
+const LOG = resolve(CHECKS, "ac-states.log");
+const OUT = resolve(ROOT, "docs/checks/determinism.txt");
+const BACKUP = join(tmpdir(), "clawhunt-3083-ac-states.prev.log");
+const lines = [];
+const say = (line) => {
+  lines.push(line);
+  console.log(line);
+};
 
-if (!existsSync(LOG)) {
-  console.error("missing " + LOG + " ，先跑 npm run shots");
-  process.exit(1);
+function capture() {
+  return spawnSync(process.execPath, [resolve(ROOT, "scripts/capture.mjs"), "--out", "publish"], { cwd: ROOT, encoding: "utf8" });
 }
+
+/** 没有基准日志（如干净克隆）时先生成一份，不把「缺文件」当成失败。 */
+if (!existsSync(LOG)) {
+  say("BASELINE_MISSING=1 先跑一次 capture 生成基准日志");
+  mkdirSync(CHECKS, { recursive: true });
+  const first = capture();
+  if (first.status !== 0 || !existsSync(LOG)) {
+    say("BASELINE_FAILED exit=" + first.status);
+    mkdirSync(dirname(OUT), { recursive: true });
+    writeFileSync(OUT, lines.join("\n") + "\n", "utf8");
+    process.exit(1);
+  }
+}
+
 copyFileSync(LOG, BACKUP);
 const before = readFileSync(LOG, "utf8");
 
-const run = spawnSync(process.execPath, [resolve(ROOT, "scripts/capture.mjs"), "--out", "publish"], { cwd: ROOT, encoding: "utf8" });
+const run = capture();
 if (run.status !== 0) {
-  console.error("capture 重跑失败，exit=" + run.status);
+  say("capture 重跑失败 exit=" + run.status);
+  mkdirSync(dirname(OUT), { recursive: true });
+  writeFileSync(OUT, lines.join("\n") + "\n", "utf8");
   process.exit(1);
 }
 const after = readFileSync(LOG, "utf8");
@@ -38,10 +62,12 @@ const diffs = [];
 for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
   if (a[i] !== b[i]) diffs.push("line " + (i + 1) + "\n  before: " + a[i] + "\n  after : " + b[i]);
 }
-console.log("DETERMINISM_LINES=" + a.length + " DETERMINISM_DIFFS=" + diffs.length);
+say("DETERMINISM_LINES=" + a.length + " DETERMINISM_DIFFS=" + diffs.length);
 if (diffs.length > 0) {
-  for (const d of diffs) console.log(d);
+  for (const d of diffs) say(d);
   process.exitCode = 1;
 } else {
-  console.log("DETERMINISM_OK");
+  say("DETERMINISM_OK");
 }
+mkdirSync(dirname(OUT), { recursive: true });
+writeFileSync(OUT, lines.join("\n") + "\n", "utf8");
