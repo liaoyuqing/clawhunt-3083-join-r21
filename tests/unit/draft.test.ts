@@ -67,13 +67,14 @@ describe("会话暂存白名单", () => {
   it("带 utm 的完整表单：嵌套字段不丢，utm/手机号/验证码/附件都不进暂存", () => {
     const LONG_INTRO = "专注工业视觉质检设备的研发与集成。".repeat(6);
     const form = filledForm();
-    const withNested: Record<string, unknown> = {
+    // 表单本身的类型里没有 utm，这里模拟「调用方多塞了一个 utm 键」，验证白名单照样把它挡住
+    const withNested = {
       ...form,
       company: { ...form.company, intro: LONG_INTRO },
       intent: { ...form.intent, move_in_month: "2026-03" },
       utm: { utm_source: "leak", utm_medium: "leak", utm_campaign: "leak" }
-    };
-    const picked = pickStorable({ ...(withNested as unknown as typeof form), utm: { utm_source: "leak", utm_medium: "leak", utm_campaign: "leak" } });
+    } as unknown as typeof form;
+    const picked = pickStorable(withNested);
     // 嵌套字段逐层取值回填，不丢
     expect((picked.intent as Record<string, unknown>).move_in_month).toBe("2026-03");
     expect((picked.company as Record<string, unknown>).intro).toBe(LONG_INTRO);
@@ -81,7 +82,7 @@ describe("会话暂存白名单", () => {
     for (const banned of ["utm", "leak", MOBILE, "38138800", SMS_CODE, "captcha", "agreed", "business_plan", "business-plan-v3.pdf", "Q7KD"]) {
       expect(serialized).not.toContain(banned);
     }
-    // 键集合恰为白名单点路径的并集（13 条）
+    // 键集合恰为白名单点路径的并集（14 条）
     const paths: string[] = [];
     const walk = (node: unknown, prefix: string) => {
       if (node && typeof node === "object" && !Array.isArray(node)) {
