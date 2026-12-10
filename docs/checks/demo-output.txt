@@ -10,5 +10,7 @@
 [9] captcha_required_blocks_submit blocked=true submit_calls=0 code=CAPTCHA_REQUIRED ttl_seconds=300
 [10] utm_payload_sanitized utm_payload_has_angle=false has_quote=false len=81 utm_source="imgsrcxonerroralert1" utm_campaign="abcdef"
 [11] route_join route_join=true other="/join?x=1" join="/join?a=1" path="/join"
-[summary] checks=11 failed=0
+[12] route_keeps_query route_keeps_query=true join="/join?utm_source=test" other="/join?utm_source=test"
+[13] draft_excludes_utm draft_excludes_utm=true draft_keys=14 has_utm=false has_mobile=false
+[summary] checks=13 failed=0
 DEMO_EXIT=0

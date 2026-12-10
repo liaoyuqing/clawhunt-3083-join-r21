@@ -15,6 +15,8 @@ describe("入口路由", () => {
   it("resolveRoute 把任意路径归一到 /join 并保留 query", () => {
     expect(resolveRoute("/other?x=1")).toBe("/join?x=1");
     expect(resolveRoute("/join?a=1")).toBe("/join?a=1");
+    expect(resolveRoute("/join?utm_source=test&utm_medium=shot")).toBe("/join?utm_source=test&utm_medium=shot");
+    expect(resolveRoute("/other?utm_source=test")).toBe("/join?utm_source=test");
     expect(resolveRoute("/")).toBe("/join");
     expect(resolveRoute("/join")).toBe("/join");
   });

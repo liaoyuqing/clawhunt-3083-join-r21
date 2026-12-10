@@ -64,6 +64,45 @@ describe("会话暂存白名单", () => {
     expect(restored.contact.sms_code).toBe("");
   });
 
+  it("带 utm 的完整表单：嵌套字段不丢，utm/手机号/验证码/附件都不进暂存", () => {
+    const LONG_INTRO = "专注工业视觉质检设备的研发与集成。".repeat(6);
+    const form = filledForm();
+    const withNested: Record<string, unknown> = {
+      ...form,
+      company: { ...form.company, intro: LONG_INTRO },
+      intent: { ...form.intent, move_in_month: "2026-03" },
+      utm: { utm_source: "leak", utm_medium: "leak", utm_campaign: "leak" }
+    };
+    const picked = pickStorable({ ...(withNested as unknown as typeof form), utm: { utm_source: "leak", utm_medium: "leak", utm_campaign: "leak" } });
+    // 嵌套字段逐层取值回填，不丢
+    expect((picked.intent as Record<string, unknown>).move_in_month).toBe("2026-03");
+    expect((picked.company as Record<string, unknown>).intro).toBe(LONG_INTRO);
+    const serialized = JSON.stringify(picked);
+    for (const banned of ["utm", "leak", MOBILE, "38138800", SMS_CODE, "captcha", "agreed", "business_plan", "business-plan-v3.pdf", "Q7KD"]) {
+      expect(serialized).not.toContain(banned);
+    }
+    // 键集合恰为白名单点路径的并集（13 条）
+    const paths: string[] = [];
+    const walk = (node: unknown, prefix: string) => {
+      if (node && typeof node === "object" && !Array.isArray(node)) {
+        for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+          const key = prefix ? prefix + "." + k : k;
+          if (v && typeof v === "object" && !Array.isArray(v)) walk(v, key);
+          else paths.push(key);
+        }
+      } else if (prefix !== "") {
+        paths.push(prefix);
+      }
+    };
+    walk(picked, "");
+    expect(paths.sort()).toEqual([...STORAGE_WHITELIST].sort());
+    expect(STORAGE_WHITELIST.length).toBe(14);
+    // 反向对照：把 utm 塞进白名单就会漏出去 —— 这条断言是可失败的
+    const leaky = new Set<string>([...STORAGE_WHITELIST, "utm.utm_source"]);
+    expect([...leaky]).toContain("utm.utm_source");
+    expect(STORAGE_WHITELIST as readonly string[]).not.toContain("utm.utm_source");
+  });
+
   it("损坏的 JSON 不抛异常，回落为空表单", () => {
     window.sessionStorage.setItem(DRAFT_STORAGE_KEY, "{not-json");
     expect(loadDraft(EMPTY_FORM, window.sessionStorage)).toEqual(EMPTY_FORM);

@@ -145,6 +145,47 @@ const routeJoinOk = routeOther === "/join?x=1" && routeJoin === "/join?a=1" && l
 log(
   "[11] route_join route_join=" + routeJoinOk + " other=\"" + routeOther + "\" join=\"" + routeJoin + "\" path=\"" + lib.JOIN_PATH + "\""
 );
+/* 12. 入口路由只改 path，query（utm）原样保留 */
+const routeKeepJoin = lib.resolveRoute("/join?utm_source=test");
+const routeKeepOther = lib.resolveRoute("/other?utm_source=test");
+const routeKeepOk = routeKeepJoin === "/join?utm_source=test" && routeKeepOther === "/join?utm_source=test";
+log(
+  "[12] route_keeps_query route_keeps_query=" + routeKeepOk + " join=\"" + routeKeepJoin + "\" other=\"" + routeKeepOther + "\""
+);
+
+/* 13. 带 utm 与真实嵌套值的完整表单：white-list 只落可暂存字段，utm/手机号不进 sessionStorage */
+const leakStorage = memoryStorage();
+const leakForm = {
+  ...lib.EMPTY_FORM,
+  company: { ...lib.EMPTY_FORM.company, company_name: "游隼数据科技有限公司", intro: long.slice(0, 200) },
+  intent: { ...lib.EMPTY_FORM.intent, intent_types: ["office_space"], seats: 18, move_in_month: "2026-03", channel: "referral" },
+  contact: { ...lib.EMPTY_FORM.contact, contact_name: "林知远", title: "founder", mobile, sms_code: sms, captcha: cap, agreed: true },
+  utm: { utm_source: "leak", utm_medium: "leak", utm_campaign: "leak" }
+};
+lib.saveDraft(leakForm, leakStorage);
+const leakRaw = leakStorage.getItem(lib.DRAFT_STORAGE_KEY) ?? "";
+const leakData = JSON.parse(leakRaw).data;
+const leakPaths = [];
+const walkPaths = (node, prefix) => {
+  for (const [k, v] of Object.entries(node)) {
+    const key = prefix ? prefix + "." + k : k;
+    if (v && typeof v === "object" && !Array.isArray(v)) walkPaths(v, key);
+    else leakPaths.push(key);
+  }
+};
+walkPaths(leakData, "");
+const leakRestored = lib.loadDraft(lib.EMPTY_FORM, leakStorage);
+const draftExcludesUtm =
+  !leakRaw.includes("utm") &&
+  !leakRaw.includes("leak") &&
+  !leakRaw.includes(mobile) &&
+  leakPaths.length === 14 &&
+  leakRestored.intent.move_in_month === "2026-03";
+log(
+  "[13] draft_excludes_utm draft_excludes_utm=" + draftExcludesUtm + " draft_keys=" + leakPaths.length +
+    " has_utm=" + /utm|leak/.test(leakRaw) + " has_mobile=" + leakRaw.includes(mobile)
+);
+
 const expectations = [
   emptyAll.length >= 5,
   acceptedLen === 501 && Boolean(introError),
@@ -156,7 +197,9 @@ const expectations = [
   others_valid && !canAdvance,
   blocked,
   !utmPayloadHasAngle && !utmPayloadHasQuote && hostileUtm.utm_source === "imgsrcxonerroralert1",
-  routeJoinOk
+  routeJoinOk,
+  routeKeepOk && routeKeepJoin === "/join?utm_source=test",
+  draftExcludesUtm
 ];
 const failed = expectations.filter((ok) => !ok).length;
 log("[summary] checks=" + expectations.length + " failed=" + failed);

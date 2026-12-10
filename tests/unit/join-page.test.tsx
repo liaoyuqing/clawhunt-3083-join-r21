@@ -323,6 +323,22 @@ describe("提交、utm 与 duplicate", () => {
     expect(byTestId(el, "success-card").getAttribute("data-result-status")).toBe("created");
   });
 
+  it("地址栏 query 的三个 utm 键原样进请求体（query → payload 闭环）", async () => {
+    const { api, submit } = spyApi();
+    const { container: el } = renderPage({ api, search: "?utm_source=test&utm_medium=shot&utm_campaign=ac1" });
+    await fillAll(el);
+    await waitFor(() => expect(byTestId(el, "captcha-token-state").getAttribute("data-token-ready")).toBe("1"));
+    fireEvent.click(byTestId(el, "btn-submit"));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    const payload = submit.mock.calls[0][0] as JoinSubmitPayload;
+    expect(payload.utm).toEqual({ utm_source: "test", utm_medium: "shot", utm_campaign: "ac1" });
+    expect(Object.keys(payload.utm).sort()).toEqual(["utm_campaign", "utm_medium", "utm_source"]);
+    // utm 只进请求体：会话暂存里不出现
+    const draft = window.sessionStorage.getItem(DRAFT_STORAGE_KEY) ?? "";
+    expect(draft).not.toContain("utm");
+    expect(draft).not.toContain(MOBILE);
+  });
+
   it("接口返回 duplicate 时显示同一套已收到提示，并展示后端返回的原申请编号", async () => {
     const duplicate: JoinSubmitResult = { status: "duplicate", application_no: "JN-2026-000123", advisor_contact_sla_hours: 48, accepted_at: "2026-12-10T04:00:00.000Z" };
     const { api } = spyApi({ submit: async () => duplicate });
