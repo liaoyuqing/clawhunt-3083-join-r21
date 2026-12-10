@@ -124,6 +124,19 @@ try {
 const blocked = blockedCalls === 1 && blockedToken === "CAPTCHA_REQUIRED";
 log("[9] captcha_required_blocks_submit blocked=" + blocked + " submit_calls=" + (blockedCalls - 1) + " code=" + blockedToken + " ttl_seconds=" + lib.CAPTCHA_TTL_SECONDS);
 
+/* 10. utm 防注入：恶意参数经 readUtm 白名单净化后进请求体，不含 < > 双引号 单引号 括号 */
+const hostileUtm = lib.readUtm(
+  "?utm_source=" + encodeURIComponent("<img src=x onerror=alert(1)>") + "&utm_medium=shot&utm_campaign=" + encodeURIComponent("a" + String.fromCharCode(34) + "b'c&d=e(f)")
+);
+const hostilePayload = lib.buildPayload(lib.EMPTY_FORM, hostileUtm);
+const hostileJson = JSON.stringify(hostilePayload.utm);
+const utmPayloadHasAngle = /[<>]/.test(hostileJson);
+const utmPayloadValues = Object.values(hostilePayload.utm).join("");
+const utmPayloadHasQuote = /["']/.test(utmPayloadValues);
+log(
+  "[10] utm_payload_sanitized utm_payload_has_angle=" + utmPayloadHasAngle + " has_quote=" + utmPayloadHasQuote +
+    " len=" + hostileJson.length + " utm_source=\"" + hostileUtm.utm_source + "\" utm_campaign=\"" + hostileUtm.utm_campaign + "\""
+);
 const expectations = [
   emptyAll.length >= 5,
   acceptedLen === 501 && Boolean(introError),
@@ -133,7 +146,8 @@ const expectations = [
   fresh.status === "created" && freshAgain.status === "duplicate" && freshAgain.application_no === fresh.application_no,
   payload.utm.utm_source === "test" && payload.utm.utm_campaign === "ac1" && payload.utm.utm_medium === "shot",
   others_valid && !canAdvance,
-  blocked
+  blocked,
+  !utmPayloadHasAngle && !utmPayloadHasQuote && hostileUtm.utm_source === "imgsrcxonerroralert1"
 ];
 const failed = expectations.filter((ok) => !ok).length;
 log("[summary] checks=" + expectations.length + " failed=" + failed);

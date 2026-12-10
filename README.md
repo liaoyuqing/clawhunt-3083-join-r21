@@ -5,23 +5,34 @@
 
 ## 运行（从零复现）
 
+交付物固定在本仓库的某一个 commit 上，用 commit-pinned 归档取树（分支后续变动不影响复现）：
+先 `git ls-remote https://github.com/liaoyuqing/clawhunt-3083-join-r21 main` 拿到 40 位 sha，
+再把它填进下面的 URL（codeload 同时接受 8 位以上的短 sha，解析回同一个 commit）。
+
 ```
-curl -sL -o r13.tgz https://codeload.github.com/liaoyuqing/clawhunt-3083-join-r13/tar.gz/refs/heads/main && tar -xzf r13.tgz && cd clawhunt-3083-join-r13-main
-npm install
-npx playwright install chromium   # 首次跑 E2E / 截图脚本需要
+# 需网络：只用于取树与装依赖；依赖版本由 package-lock.json 锁死（npm ci 缺 lock 会直接失败）
+curl -sL -o repo.tgz https://codeload.github.com/liaoyuqing/clawhunt-3083-join-r21/tar.gz/<40 位 sha>
+tar -xzf repo.tgz && cd clawhunt-3083-join-r21-<短 sha>
+npm ci                      # 需网络；版本由 lockfile 锁定
+npx playwright install chromium   # 仅 E2E / 截图脚本需要浏览器与网络
 npm run dev                 # 开发服务，127.0.0.1:4317
 npm run build               # tsc -b 类型检查 + vite 产物构建
 npm run preview             # 预览构建产物，127.0.0.1:4318
 ```
 
+不联网也能核对的部分：`docs/checks/*.log`（提交那次实跑的原始输出）、`docs/screenshots/*.png`、
+源码与测试文件本身，打开即可逐条比对，不需要安装任何依赖。实测环境：Node v26.13.1（npm 10+ 同理）。
+`npm run demo` 与 `npx vitest run` 在 Node ≥18 下不需要浏览器，只有 Playwright 需要 `install chromium`。
+
 ## 测试
 
 ```
 npm run typecheck           # tsc -b，0 错误
-npm test                    # Vitest + React Testing Library，35 用例（含 sessionStorage 白名单断言）
-npm run test:e2e            # Playwright 4 用例：三步并断言成功页、duplicate 分支、PDF 上传、假时钟走完 60 秒倒计时边界
-npm run demo                # 纯 Node 离线跑核心逻辑（不启浏览器，含 utm_source=test 口径），输出 docs/checks/demo-output.txt，末行 DEMO_EXIT=0
+npm test                    # Vitest + React Testing Library，67 用例（含 sessionStorage 白名单、utm 净化断言）
+npm run test:e2e            # Playwright 5 用例：三步并断言成功页、duplicate 分支、PDF 上传、假时钟走完 60 秒倒计时边界、移动端溢出
+npm run demo                # 纯 Node 离线跑核心逻辑（不启浏览器），输出 docs/checks/demo-output.txt，末行 DEMO_EXIT=0
 npm run shots               # 重新生成 publish/docs/screenshots 截图与 publish/docs/checks/ac-states.log
+npm run determinism         # 两轮截图 + 状态日志归一化比对，DETERMINISM_DIFFS=0
 ```
 
 ## 目录
@@ -33,10 +44,11 @@ src/components/SummaryView  确认摘要（手机号脱敏）
 src/components/SuccessView  成功页，created 与 duplicate 共用一套「已收到」提示
 src/lib/validation.ts       各步字段校验与 500 字上限常量
 src/lib/draft.ts            会话暂存白名单 / 读取 / 清除
-src/lib/api.ts              mock 接口与真实接口对接点
+src/lib/api.ts              mock 接口与真实接口对接点（含 readUtm 白名单净化）
+src/lib/mock-config.ts      前端 mock 可覆盖配置（编号默认值 / 环境变量）
 e2e/join-flow.spec.ts       Playwright 端到端用例
 scripts/capture.mjs         截图脚本（Playwright 起本地服务，仅监听回环地址）
-scripts/demo.mjs            离线确定性演示：校验、500 字上限拦截、暂存白名单、duplicate 编号规则
+scripts/demo.mjs            离线确定性演示：校验、500 字上限拦截、暂存白名单、duplicate 编号规则、utm 净化
 docs/screenshots/           验收截图
 docs/checks/ac-states.log   截图脚本采集到的真实状态文本
 ```
@@ -47,8 +59,9 @@ docs/checks/ac-states.log   截图脚本采集到的真实状态文本
 意向类型/工位数/入驻月份/渠道/推荐说明、联系人姓名/职务/微信号）；手机号、短信验证码、图形验证码、
 隐私授权勾选、商业计划书附件都不在白名单内，因此 `sessionStorage["join.form.draft.v1"]` 中
 不可能出现手机号、验证码或附件引用。白名单之外还有 `STORAGE_DENYLIST` 作为显式黑名单，
-`tests/unit/draft.test.ts` 与 `tests/unit/join-page.test.tsx`、`e2e/join-flow.spec.ts` 三处都在断言这一点。
+`tests/unit/draft.test.ts`、`tests/draft-whitelist.test.ts` 与 `e2e/join-flow.spec.ts` 三处都在断言这一点。
 暂存只在用户真正改动表单后才写入（`draftDirty`），页面挂载本身不会覆盖已有暂存。
+utm 不参与暂存：只在 `readUtm` 读取时按 `[A-Za-z0-9._-]` 白名单净化一次，净化结果随请求体提交。
 
 ## 环境变量
 
@@ -60,6 +73,7 @@ docs/checks/ac-states.log   截图脚本采集到的真实状态文本
 样例见仓库根目录 `.env.example`（复制成 `.env.local` 生效）。前端可在构建期被覆盖的配置集中在
 `src/lib/mock-config.ts` 一个文件里，只含演示数据，不含任何真实密钥；**后端密钥只从服务端环境变量读取**，
 不进入前端产物。空串或只有空格时回退代码内默认值（`tests/unit/mock-config.test.ts` 覆盖三种情况）。
+
 ## 接口对接点
 
 页面只依赖 `JoinApi` 接口（`src/lib/api.ts`），默认注入 `createMockApi()`；接入真实后端时
@@ -67,12 +81,12 @@ docs/checks/ac-states.log   截图脚本采集到的真实状态文本
 
 | 方法 | 路径 | 请求 | 响应 |
 | --- | --- | --- | --- |
-| POST | `/api/v1/join/captcha` | 空 | `{ captcha_ticket }` |
+| POST | `/api/v1/join/captcha` | `{ mobile }` | `{ captcha_token, expires_at }`（一次性、TTL 5 分钟、绑定手机号） |
 | POST | `/api/v1/join/sms-code` | `{ mobile, captcha_ticket }` | `{ sent, cooldown_seconds }` |
 | POST | `/api/v1/join/business-plan` | multipart `file` | `{ file_name, size_kb }` |
 | POST | `/api/v1/join/applications` | `JoinSubmitPayload` | `{ status: "created" \| "duplicate", application_no, advisor_contact_sla_hours, accepted_at }` |
 
-`status=duplicate` 时 `application_no` 必须是该企业**原申请**的编号（mock 用 `src/lib/mock-config.ts` 的 `duplicateApplicationNo` 模拟，默认 JN-2026-004271、可用环境变量 `VITE_DUPLICATE_APPLICATION_NO` 覆盖：对预置手机号与本次会话内已提交过的手机号，重复提交都返回那条申请的编号）。
+`status=duplicate` 时 `application_no` 必须是该企业**原申请**的编号（mock 用 `src/lib/mock-config.ts` 的 `duplicateApplicationNo` 模拟，默认 JN-2026-004271、可用环境变量 `VITE_DUPLICATE_APPLICATION_NO` 覆盖）。
 
 `JoinSubmitPayload`（`src/lib/api.ts` 的 `buildPayload`）：
 
@@ -81,19 +95,20 @@ docs/checks/ac-states.log   截图脚本采集到的真实状态文本
   "company": { "company_name": "", "credit_code": "", "industry": "", "scale": "", "founded_year": "", "intro": "" },
   "business_plan_file_name": null,
   "intent": { "intent_types": [], "seats": 0, "move_in_month": "", "channel": "", "referral_note": "" },
-  "contact": { "contact_name": "", "title": "", "mobile": "", "sms_code": "", "wechat": "" },
+  "contact": { "contact_name": "", "title": "", "mobile": "", "sms_code": "", "wechat": "", "captcha_token": "" },
   "utm": { "utm_source": "", "utm_medium": "", "utm_campaign": "" },
   "form_version": "join-form/1.0.0"
 }
 ```
 
-utm 三个参数从落地页 URL 读取（`readUtm`），随提交一起放进 `utm` 字段；后端按 `status` 区分首次提交与
-重复申请，`duplicate` 时前端沿用同一套「已收到」提示并展示后端返回的申请编号。
+utm 三个参数从落地页 URL 读取（`readUtm`：`[^A-Za-z0-9._-]` 全部剥掉、单键截断 64 字符、空值丢弃），随提交一起放进
+`utm` 字段；渲染一律走 React 文本节点，不拼接 HTML。后端按 `status` 区分首次提交与重复申请，
+`duplicate` 时前端沿用同一套「已收到」提示并展示后端返回的申请编号。
 
 ## 演示环境约定
 
 - 短信验证码为 mock，不发送真实短信；发送后按钮进入 60 秒倒计时。
-- 图形验证码由前端生成并在同一会话内校验，点图可换一张。
+- 图形验证码由前端生成并签发一次性令牌（TTL 5 分钟、绑定手机号），点图可换一张。
 - 手机号 `13900001111` 在演示环境里被 mock 视为「后端已存在申请」，用于验证 duplicate 分支；该既有申请的编号由 `src/lib/mock-config.ts` 的 `duplicateApplicationNo` 给出（默认 JN-2026-004271，可用 `VITE_DUPLICATE_APPLICATION_NO` 覆盖），duplicate 时原样返回；本会话内其它手机号第二次提交也返回第一次的编号。
 - 提交请求体只在页面内存中拼装后交给 `JoinApi.submit`，不写 sessionStorage、不打印到控制台；会话暂存只含白名单字段（见上）。
 
