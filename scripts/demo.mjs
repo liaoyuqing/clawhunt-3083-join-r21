@@ -30,7 +30,7 @@ function memoryStorage() {
 }
 
 const ENTRY = [
-  "export { validateCompany, validateIntent, validateContact, validateAll, hasErrors, INTRO_MAX, countChars } from \"./src/lib/validation.ts\";",
+  "export { validateCompany, validateIntent, validateContact, validateAll, hasErrors, INTRO_MAX, countChars, CONTACT_NAME_MAX, WECHAT_MAX, REFERRAL_NOTE_MAX } from \"./src/lib/validation.ts\";",
   "export { saveDraft, loadDraft, DRAFT_STORAGE_KEY } from \"./src/lib/draft.ts\";",
   "export { createMockApi, buildPayload, readUtm, DUPLICATE_APPLICATION_NO, DUPLICATE_MOBILE, CAPTCHA_TTL_SECONDS } from \"./src/lib/api.ts\";",
   "export { EMPTY_FORM } from \"./src/types.ts\";",
@@ -199,6 +199,17 @@ walkSrc(resolve(ROOT, "src"));
 const srcJoined = srcFiles.join("\n");
 const noInnerHtml = !/innerHTML/.test(srcJoined) && !/dangerouslySetInnerHTML/.test(srcJoined) && !/insertAdjacentHTML/.test(srcJoined);
 log("[14] xss_static no_inner_html=" + noInnerHtml + " src_files=" + srcFiles.length + " inner_html_hits=" + (srcJoined.match(/innerHTML/g) ?? []).length);
+/* 15. 自由文本长度上限：联系人姓名 30 / 微信号 40 / 引荐说明 200，超限拦在提交前 */
+const longText = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(0x4e00 + i)).join("");
+const goodContactBase = { ...lib.EMPTY_FORM.contact, contact_name: "林知远", title: "founder", mobile: "13800001111", sms_code: "123456", captcha: cap, agreed: true };
+const goodIntentBase = { ...lib.EMPTY_FORM.intent, intent_types: ["office_space"], seats: 18, move_in_month: "2026-12", channel: "referral" };
+const contactNameOver = Boolean(lib.validateContact({ ...goodContactBase, contact_name: longText(31) }, cap).contact_name);
+const wechatOver = Boolean(lib.validateContact({ ...goodContactBase, wechat: "w".repeat(41) }, cap).wechat);
+const referralOver = Boolean(lib.validateIntent({ ...goodIntentBase, referral_note: longText(201) }).referral_note);
+const contactNameOk = !lib.validateContact({ ...goodContactBase, contact_name: longText(30) }, cap).contact_name;
+const referralOk = !lib.validateIntent({ ...goodIntentBase, referral_note: longText(200) }).referral_note;
+const overLimitBlocked = contactNameOver && wechatOver && referralOver && contactNameOk && referralOk;
+log("[15] free_text_limits contact_name_max=" + lib.CONTACT_NAME_MAX + " wechat_max=" + lib.WECHAT_MAX + " referral_note_max=" + lib.REFERRAL_NOTE_MAX + " over_limit_blocked=" + overLimitBlocked);
 const expectations = [
   emptyAll.length >= 5,
   acceptedLen === 501 && Boolean(introError),
@@ -213,7 +224,8 @@ const expectations = [
   routeJoinOk,
   routeKeepOk && routeKeepJoin === "/join?utm_source=test",
   draftExcludesUtm,
-  noInnerHtml && srcFiles.length > 10
+  noInnerHtml && srcFiles.length > 10,
+  overLimitBlocked
 ];
 const failed = expectations.filter((ok) => !ok).length;
 log("[summary] checks=" + expectations.length + " failed=" + failed);

@@ -1,4 +1,6 @@
 import type { JoinFormState } from "../types";
+import { CHANNEL_OPTIONS, INDUSTRY_OPTIONS, INTENT_OPTIONS, SCALE_OPTIONS, TITLE_OPTIONS } from "../options";
+import { COMPANY_NAME_MAX, CONTACT_NAME_MAX, INTRO_MAX, REFERRAL_NOTE_MAX, WECHAT_MAX } from "./validation";
 
 export const DRAFT_STORAGE_KEY = "join.form.draft.v1";
 
@@ -57,6 +59,49 @@ export function pickStorable(state: JoinFormState): Record<string, unknown> {
   return out;
 }
 
+/** 恢复草稿时的单字段校验：类型不对、越界或不在枚举内的一律丢弃，回落空值。 */
+export function sanitizeDraftValue(path: string, value: unknown): unknown {
+  const text = (max: number): unknown => (typeof value === "string" && Array.from(value).length <= max ? value : undefined);
+  const isOption = (options: { value: string }[]): boolean => typeof value === "string" && options.some((o) => o.value === value);
+  switch (path) {
+    case "company.company_name":
+      return text(COMPANY_NAME_MAX);
+    case "company.credit_code":
+      return typeof value === "string" && new RegExp("^[0-9A-Za-z]{18}$").test(value) ? value : undefined;
+    case "company.industry":
+      return isOption(INDUSTRY_OPTIONS) ? value : undefined;
+    case "company.scale":
+      return isOption(SCALE_OPTIONS) ? value : undefined;
+    case "company.founded_year": {
+      if (typeof value !== "string" || !new RegExp("^[0-9]{4}$").test(value)) return undefined;
+      const year = Number(value);
+      return year >= 1900 && year <= new Date().getFullYear() ? value : undefined;
+    }
+    case "company.intro":
+      return text(INTRO_MAX);
+    case "intent.intent_types": {
+      if (!Array.isArray(value) || value.length === 0) return undefined;
+      return value.every((v) => INTENT_OPTIONS.some((o) => o.value === v)) ? (value as string[]) : undefined;
+    }
+    case "intent.seats":
+      return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 500 ? value : undefined;
+    case "intent.move_in_month":
+      return typeof value === "string" && new RegExp("^[0-9]{4}-[0-9]{2}$").test(value) ? value : undefined;
+    case "intent.channel":
+      return isOption(CHANNEL_OPTIONS) ? value : undefined;
+    case "intent.referral_note":
+      return text(REFERRAL_NOTE_MAX);
+    case "contact.contact_name":
+      return typeof value === "string" && value.trim() !== "" ? text(CONTACT_NAME_MAX) : undefined;
+    case "contact.title":
+      return isOption(TITLE_OPTIONS) ? value : undefined;
+    case "contact.wechat":
+      return text(WECHAT_MAX);
+    default:
+      return undefined;
+  }
+}
+
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -99,8 +144,8 @@ export function loadDraft(empty: JoinFormState, storage?: StorageLike | null): J
     const data = parsed?.data ?? {};
     const merged: Record<string, unknown> = JSON.parse(JSON.stringify(empty));
     for (const path of STORAGE_WHITELIST) {
-      const value = getPath(data, path);
-      if (value !== undefined) setPath(merged, path, value);
+      const clean = sanitizeDraftValue(path, getPath(data, path));
+      if (clean !== undefined) setPath(merged, path, clean);
     }
     return merged as unknown as JoinFormState;
   } catch {

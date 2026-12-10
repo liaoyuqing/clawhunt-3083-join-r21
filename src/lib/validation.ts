@@ -2,6 +2,11 @@ import type { ContactInfo, FieldErrors, IntentInfo, CompanyInfo, JoinFormState }
 import { CAPTCHA_CHARS, INDUSTRY_OPTIONS, SCALE_OPTIONS } from "../options";
 
 export const INTRO_MAX = 500;
+export const COMPANY_NAME_MAX = 60;
+export const CONTACT_NAME_MAX = 30;
+export const WECHAT_MAX = 40;
+export const REFERRAL_NOTE_MAX = 200;
+export const CHANNEL_MAX = 20;
 export const BP_MAX_BYTES = 10 * 1024 * 1024;
 export const MOBILE_RE = /^1[3-9]\d{9}$/;
 
@@ -17,7 +22,7 @@ export function isBlank(value: string | null | undefined): boolean {
 export function validateCompany(company: CompanyInfo): FieldErrors<CompanyInfo> {
   const errors: FieldErrors<CompanyInfo> = {};
   if (isBlank(company.company_name)) errors.company_name = "请填写企业名称";
-  else if (countChars(company.company_name.trim()) > 60) errors.company_name = "企业名称不超过 60 个字";
+  else if (countChars(company.company_name.trim()) > COMPANY_NAME_MAX) errors.company_name = `企业名称不超过 ${COMPANY_NAME_MAX} 个字`;
   if (!isBlank(company.credit_code) && !/^[0-9A-Za-z]{18}$/.test(company.credit_code.trim())) {
     errors.credit_code = "统一社会信用代码应为 18 位字母或数字";
   }
@@ -42,6 +47,7 @@ export function validateIntent(intent: IntentInfo): FieldErrors<IntentInfo> {
   else if (!Number.isInteger(intent.seats) || intent.seats < 1 || intent.seats > 500) errors.seats = "工位数需为 1 到 500 的整数";
   if (isBlank(intent.move_in_month)) errors.move_in_month = "请选择预计入驻月份";
   if (isBlank(intent.channel)) errors.channel = "请选择了解渠道";
+  if (countChars(intent.referral_note ?? "") > REFERRAL_NOTE_MAX) errors.referral_note = `引荐说明不超过 ${REFERRAL_NOTE_MAX} 字`;
   return errors;
 }
 
@@ -56,11 +62,13 @@ export function generateCaptchaText(length = 4, rand: () => number = Math.random
 export function validateContact(contact: ContactInfo, captchaCode: string): FieldErrors<ContactInfo> {
   const errors: FieldErrors<ContactInfo> = {};
   if (isBlank(contact.contact_name)) errors.contact_name = "请填写联系人姓名";
+  else if (countChars(contact.contact_name.trim()) > CONTACT_NAME_MAX) errors.contact_name = `联系人姓名不超过 ${CONTACT_NAME_MAX} 个字`;
   if (isBlank(contact.title)) errors.title = "请选择职务";
   if (isBlank(contact.mobile)) errors.mobile = "请填写手机号";
   else if (!MOBILE_RE.test(contact.mobile.trim())) errors.mobile = "请填写 11 位手机号";
   if (isBlank(contact.sms_code)) errors.sms_code = "请填写短信验证码";
   else if (!/^\d{6}$/.test(contact.sms_code.trim())) errors.sms_code = "短信验证码为 6 位数字";
+  if (countChars(contact.wechat ?? "") > WECHAT_MAX) errors.wechat = `微信号不超过 ${WECHAT_MAX} 个字符`;
   if (isBlank(contact.captcha)) errors.captcha = "请填写图形验证码";
   else if (contact.captcha.trim().toUpperCase() !== captchaCode.toUpperCase()) errors.captcha = "图形验证码不正确";
   if (!contact.agreed) errors.agreed = "请阅读并勾选隐私政策与个人信息处理授权";

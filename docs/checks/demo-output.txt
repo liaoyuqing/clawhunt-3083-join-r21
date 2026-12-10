@@ -13,5 +13,6 @@
 [12] route_keeps_query route_keeps_query=true join="/join?utm_source=test" other="/join?utm_source=test"
 [13] draft_excludes_utm draft_excludes_utm=true draft_keys=14 has_utm=false has_mobile=false
 [14] xss_static no_inner_html=true src_files=17 inner_html_hits=0
-[summary] checks=14 failed=0
+[15] free_text_limits contact_name_max=30 wechat_max=40 referral_note_max=200 over_limit_blocked=true
+[summary] checks=15 failed=0
 DEMO_EXIT=0

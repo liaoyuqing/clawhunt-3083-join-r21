@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_FORM } from "../../src/types";
-import { countChars, generateCaptchaText, validateCompany, validateContact, validateIntent } from "../../src/lib/validation";
+import { CONTACT_NAME_MAX, REFERRAL_NOTE_MAX, WECHAT_MAX, countChars, generateCaptchaText, validateCompany, validateContact, validateIntent } from "../../src/lib/validation";
 import { readUtm, buildPayload } from "../../src/lib/api";
 
 const goodCompany = { ...EMPTY_FORM.company, company_name: "星途智造科技有限公司", industry: "advanced_manufacturing", scale: "medium", founded_year: "2018", intro: "工业视觉质检设备研发。" };
@@ -114,5 +114,29 @@ describe("utm 与提交体", () => {
     const code = generateCaptchaText(4, () => 0.99);
     expect(code).toHaveLength(4);
     expect(code).not.toMatch(/[01IO]/);
+  });
+});
+describe("自由文本长度上限", () => {
+  const goodContact = { ...EMPTY_FORM.contact, contact_name: "林知远", title: "founder", mobile: "13800000000", sms_code: "123456", captcha: "ABCD", agreed: true };
+  const goodIntent = { ...EMPTY_FORM.intent, intent_types: ["office_space"], seats: 18, move_in_month: "2026-12", channel: "referral" };
+  const chars = (n: number) => Array.from({ length: n }, (_, i) => String.fromCharCode(0x4e00 + i)).join("");
+
+  it("联系人姓名 30 字通过、31 字拦截", () => {
+    expect(CONTACT_NAME_MAX).toBe(30);
+    expect(countChars(chars(30))).toBe(30);
+    expect(validateContact({ ...goodContact, contact_name: chars(30) }, "ABCD").contact_name).toBeUndefined();
+    expect(validateContact({ ...goodContact, contact_name: chars(31) }, "ABCD").contact_name).toBe("联系人姓名不超过 30 个字");
+  });
+
+  it("微信号 40 字符通过、41 字符拦截", () => {
+    expect(WECHAT_MAX).toBe(40);
+    expect(validateContact({ ...goodContact, wechat: "w".repeat(40) }, "ABCD").wechat).toBeUndefined();
+    expect(validateContact({ ...goodContact, wechat: "w".repeat(41) }, "ABCD").wechat).toBe("微信号不超过 40 个字符");
+  });
+
+  it("引荐说明 200 字通过、201 字拦截，且拦在提交前", () => {
+    expect(REFERRAL_NOTE_MAX).toBe(200);
+    expect(validateIntent({ ...goodIntent, referral_note: chars(200) }).referral_note).toBeUndefined();
+    expect(validateIntent({ ...goodIntent, referral_note: chars(201) }).referral_note).toBe("引荐说明不超过 200 字");
   });
 });

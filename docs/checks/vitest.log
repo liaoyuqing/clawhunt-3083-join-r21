@@ -1,16 +1,16 @@
 ﻿
  RUN  v3.2.4 E:/AI接单/Clawhunt-5/delivery/work/3083/join-app-r14
 
- ✓ tests/draft-whitelist.test.ts (8 tests) 22ms
- ✓ tests/unit/draft.test.ts (7 tests) 27ms
- ✓ tests/unit/captcha-canvas.test.tsx (3 tests) 61ms
- ✓ tests/unit/mock-config.test.ts (4 tests) 1270ms
-   ✓ mock 配置 > api.ts 的预置编号与配置一致  1173ms
- ✓ tests/unit/utm-sanitize.test.ts (5 tests) 25ms
- ✓ tests/unit/validation.test.ts (21 tests) 34ms
- ✓ tests/unit/xss-text.test.tsx (3 tests) 122ms
- ✓ tests/unit/utm-store.test.tsx (2 tests) 227ms
- ✓ tests/unit/app-route.test.tsx (4 tests) 347ms
+ ✓ tests/unit/captcha-canvas.test.tsx (3 tests) 65ms
+ ✓ tests/unit/draft-sanitize.test.ts (3 tests) 19ms
+ ✓ tests/unit/utm-sanitize.test.ts (5 tests) 21ms
+ ✓ tests/unit/mock-config.test.ts (4 tests) 399ms
+ ✓ tests/draft-whitelist.test.ts (8 tests) 24ms
+ ✓ tests/unit/draft.test.ts (7 tests) 31ms
+ ✓ tests/unit/validation.test.ts (24 tests) 38ms
+ ✓ tests/unit/xss-text.test.tsx (3 tests) 113ms
+ ✓ tests/unit/utm-store.test.tsx (2 tests) 260ms
+ ✓ tests/unit/app-route.test.tsx (4 tests) 444ms
 node.exe : stderr | tests/unit/join-page.test.tsx > 三步流程与每步校验 > 第 1 步填完才能进第 2 步；第 2 步校验通过才能进第 3 步；可逐级回退且内容保留
 At line:1 char:1
 + & "E:\node-v26/node.exe" "E:\node-v26/node_modules/npm/bin/npx-cli.js ...
@@ -455,23 +455,23 @@ Error: Not implemented: window.scrollTo
     at renderRootSync (E:\AI接单\.cache\deps\js\e6e7226400c7\node_modules\react-dom\cjs\react-dom.development.js:26473:7)
  undefined
 
- ✓ tests/unit/join-page.test.tsx (24 tests) 7849ms
-   ✓ 三步流程与每步校验 > 第 1 步必填项为空时无法进入第 2 步，出错字段下方显示提示  302ms
-   ✓ 三步流程与每步校验 > 简介第 501 字能真实输入（无 maxlength），计数变红、字段报错且不能进第 2 步  483ms
-   ✓ 三步流程与每步校验 > 其余字段全合法、仅简介 501 字时，第 1 步依然进不了第 2 步  433ms
-   ✓ 三步流程与每步校验 > 第 1 步填完才能进第 2 步；第 2 步校验通过才能进第 3 步；可逐级回退且内容保留  582ms
-   ✓ 会话暂存 > 刷新后企业信息仍在，手机号与验证码输入框为空  604ms
-   ✓ 提交、utm 与 duplicate > 提交体带 utm_source=test，成功页显示 application_no 与 2 个工作日内联系文案  643ms
-   ✓ 提交、utm 与 duplicate > 地址栏 query 的三个 utm 键原样进请求体（query → payload 闭环）  524ms
-   ✓ 提交、utm 与 duplicate > 接口返回 duplicate 时显示同一套已收到提示，并展示后端返回的原申请编号  567ms
-   ✓ 提交、utm 与 duplicate > 第 3 步校验未通过时不调用提交接口  492ms
-   ✓ 图形验证码令牌契约（一次性 / TTL 5 分钟 / 绑定手机号） > 没有令牌时提交被拦截，提交接口调用 0 次  504ms
-   ✓ 图形验证码令牌契约（一次性 / TTL 5 分钟 / 绑定手机号） > 正常提交返回 200，且请求体携带 captcha_token  600ms
-   ✓ 图形验证码画布与输入校验 > 第 3 步渲染 canvas 画布，图形验证码留空时不能提交、也不调接口  448ms
-   ✓ 图形验证码画布与输入校验 > 图形验证码不区分大小写：输入小写也能通过校验  526ms
+ ✓ tests/unit/join-page.test.tsx (24 tests) 8527ms
+   ✓ 三步流程与每步校验 > 第 1 步必填项为空时无法进入第 2 步，出错字段下方显示提示  329ms
+   ✓ 三步流程与每步校验 > 简介第 501 字能真实输入（无 maxlength），计数变红、字段报错且不能进第 2 步  534ms
+   ✓ 三步流程与每步校验 > 其余字段全合法、仅简介 501 字时，第 1 步依然进不了第 2 步  575ms
+   ✓ 三步流程与每步校验 > 第 1 步填完才能进第 2 步；第 2 步校验通过才能进第 3 步；可逐级回退且内容保留  715ms
+   ✓ 会话暂存 > 刷新后企业信息仍在，手机号与验证码输入框为空  608ms
+   ✓ 提交、utm 与 duplicate > 提交体带 utm_source=test，成功页显示 application_no 与 2 个工作日内联系文案  753ms
+   ✓ 提交、utm 与 duplicate > 地址栏 query 的三个 utm 键原样进请求体（query → payload 闭环）  579ms
+   ✓ 提交、utm 与 duplicate > 接口返回 duplicate 时显示同一套已收到提示，并展示后端返回的原申请编号  573ms
+   ✓ 提交、utm 与 duplicate > 第 3 步校验未通过时不调用提交接口  507ms
+   ✓ 图形验证码令牌契约（一次性 / TTL 5 分钟 / 绑定手机号） > 没有令牌时提交被拦截，提交接口调用 0 次  589ms
+   ✓ 图形验证码令牌契约（一次性 / TTL 5 分钟 / 绑定手机号） > 正常提交返回 200，且请求体携带 captcha_token  599ms
+   ✓ 图形验证码画布与输入校验 > 第 3 步渲染 canvas 画布，图形验证码留空时不能提交、也不调接口  483ms
+   ✓ 图形验证码画布与输入校验 > 图形验证码不区分大小写：输入小写也能通过校验  539ms
 
- Test Files  10 passed (10)
-      Tests  81 passed (81)
-   Start at  04:07:39
-   Duration  47.20s (transform 12.59s, setup 20.32s, collect 98.02s, tests 9.98s, environment 31.61s, prepare 1.91s)
+ Test Files  11 passed (11)
+      Tests  87 passed (87)
+   Start at  04:57:21
+   Duration  40.16s (transform 11.26s, setup 7.43s, collect 81.85s, tests 9.94s, environment 12.80s, prepare 2.33s)
 

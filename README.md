@@ -28,7 +28,7 @@ npm run preview             # 预览构建产物，127.0.0.1:4318
 
 ```
 npm run typecheck           # tsc -b，0 错误
-npm test                    # Vitest + React Testing Library，81 用例 / 10 文件（含 sessionStorage 白名单、utm 净化、图形码 canvas 绘制、XSS 文本节点断言）
+npm test                    # Vitest + React Testing Library，87 用例 / 11 文件（含 sessionStorage 白名单与恢复校验、utm 净化、图形码 canvas 绘制、XSS 文本节点、自由文本上限）
 npm run test:e2e            # Playwright 6 用例：三步并断言成功页、duplicate 分支、PDF 上传、假时钟走完 60 秒倒计时边界、移动端溢出、非 /join 入口归一
 npm run demo                # 纯 Node 离线跑核心逻辑（不启浏览器），输出 docs/checks/demo-output.txt，末行 DEMO_EXIT=0
 npm run shots               # 重新生成 publish/docs/screenshots 截图与 publish/docs/checks/ac-states.log
@@ -115,6 +115,7 @@ utm 三个参数从落地页 URL 读取（`readUtm`：`[^A-Za-z0-9._-]` 全部�
 ## 已知边界
 
 - 短信验证码是前端 mock（不真发）；图形验证码由 canvas 本地绘制（确定性伪随机、4 条干扰线、逐字倾斜），配合一次性令牌契约：页面提交前做准入校验，缺失/失效时一个请求都不发，真正的一次性、绑定与过期判定须由服务端在 submit 里执行。
+- 自由文本都有上限（企业名称 60 / 简介 500 / 联系人姓名 30 / 微信号 40 / 引荐说明 200 字），超限拦在提交前；从 sessionStorage 恢复草稿时逐字段校验类型与枚举，脏值丢弃回落空值。
 - 用户输入只经 React 文本节点渲染：全量 `src` 无 `innerHTML` / `dangerouslySetInnerHTML` / `insertAdjacentHTML`，`tests/unit/xss-text.test.tsx` 与 `scripts/demo.mjs` 的 `[14] xss_static` 双向断言。
 - 上传进度是 mock 分段回调（10/35/62/88/100），未接真实分片上传与断点续传。
 - 商业计划书只做前端类型与大小校验（PDF、≤10 MB），未做病毒扫描与内容审查。
